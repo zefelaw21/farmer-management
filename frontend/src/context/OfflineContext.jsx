@@ -1,0 +1,270 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { OfflineContext } from './contextObjects';
+import { apiRequest } from '../services/apiClient';
+import { syncApi } from '../services/api';
+import {
+  enqueueOfflineOperation,
+  listOfflineOperations,
+  removeOfflineOperation,
+  updateOfflineOperation,
+} from '../utils/offlineDb';
+import { useAuth, useLanguage, useToast } from '../hooks/useApp';
+
+export function OfflineProvider({ children }) {
+  const { isAuthenticated, hasAnyRole } = useAuth();
+  const { t } = useLanguage();
+  const toast = useToast();
+  const [isOnline, setIsOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
+  const [operations, setOperations] = useState([]);
+  const [syncing, setSyncing] = useState(false);
+  const syncingRef = useRef(false);
+
+  const refreshQueue = useCallback(async () => {
+    try {
+      const list = await listOfflineOperations();
+      setOperations(list);
+    } catch {
+      setOperations([]);
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    listOfflineOperations()
+      .then((list) => { if (active) setOperations(list); })
+      .catch(() => { if (active) setOperations([]); });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    const onOnline = () => setIsOnline(true);
+    const onOffline = () => setIsOnline(false);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, []);
+
+  const syncSingleRecord = useCallback(async (item) => {
+    let syncRecordId = item.backendSyncId;
+    if (!syncRecordId) {
+      try {
+        const queued = await syncApi.queue({
+          deviceId: item.deviceId,
+          operationType: item.operationType,
+          entityName: item.entityName,
+          entityId: item.clientEntityId,
+          payload: item.payload,
+        });
+        syncRecordId = queued.id;
+        await updateOfflineOperation(item.localId, { backendSyncId: syncRecordId });
+      } catch (err) {
+        if (err.status === 401) {
+          return { ok: false, abortedAuth: true, error: err };
+        }
+        if (err.status === 409) {
+          await updateOfflineOperation(item.localId, {
+            syncStatus: 'SYNCED',
+            syncedAt: new Date().toISOString(),
+            lastError: null,
+          });
+          return { ok: true, deduplicated: true };
+        }
+        throw err;
+      }
+    }
+
+    try {
+      let result = null;
+      if (!item.apiCompleted) {
+        result = await apiRequest(item.endpoint, {
+          method: item.method,
+          body: item.payload,
+        });
+        await updateOfflineOperation(item.localId, { apiCompleted: true });
+      }
+      await updateOfflineOperation(item.localId, {
+        syncStatus: 'SYNCED',
+        syncedAt: new Date().toISOString(),
+        lastError: null,
+      });
+      if (syncRecordId) {
+        await syncApi.updateStatus(syncRecordId, { status: 'SYNCED', errorMessage: null }).catch(() => null);
+      }
+      return { ok: true, result };
+    } catch (err) {
+      if (err.status === 401) {
+        return { ok: false, abortedAuth: true, error: err };
+      }
+      if (syncRecordId && !err.isNetworkError) {
+        await syncApi.updateStatus(syncRecordId, {
+          status: 'FAILED',
+          errorMessage: err.message,
+        }).catch(() => null);
+      }
+      await updateOfflineOperation(item.localId, {
+        syncStatus: 'FAILED',
+        retryCount: (item.retryCount || 0) + 1,
+        lastError: err.message,
+      });
+      return { ok: false, error: err };
+    }
+  }, []);
+
+  const syncAllPending = useCallback(async () => {
+    if (!isOnline || !isAuthenticated || syncingRef.current) {
+      return { synced: 0, failed: 0 };
+    }
+    if (!hasAnyRole('DA', 'SUPER_ADMIN')) {
+      return { synced: 0, failed: 0 };
+    }
+
+    syncingRef.current = true;
+    setSyncing(true);
+    let synced = 0;
+    let failed = 0;
+    let abortedAuth = false;
+
+    try {
+      const all = await listOfflineOperations();
+      const pending = [...all]
+        .filter((item) => item.syncStatus === 'PENDING' || item.syncStatus === 'FAILED')
+        .sort((a, b) => (a.createdAt || '').localeCompare(b.createdAt || ''));
+
+      for (const item of pending) {
+        try {
+          const outcome = await syncSingleRecord(item);
+          if (outcome.abortedAuth) {
+            abortedAuth = true;
+            break;
+          }
+          if (outcome.ok) {
+            synced += 1;
+          } else {
+            failed += 1;
+          }
+        } catch (err) {
+          if (err.status === 401) {
+            abortedAuth = true;
+            break;
+          }
+          failed += 1;
+          await updateOfflineOperation(item.localId, {
+            syncStatus: 'FAILED',
+            retryCount: (item.retryCount || 0) + 1,
+            lastError: err.message,
+          });
+        }
+      }
+      await refreshQueue();
+      if (abortedAuth) {
+        toast.warning('Session expired during sync. Remaining records stay PENDING — sign in again to resume.');
+      } else {
+        if (synced > 0) {
+          toast.success(`Synchronized ${synced} offline record(s).`);
+        }
+        if (failed > 0) {
+          toast.warning(`${failed} offline record(s) failed to synchronize and remain queued.`);
+        }
+      }
+    } finally {
+      syncingRef.current = false;
+      setSyncing(false);
+    }
+    return { synced, failed, abortedAuth };
+  }, [hasAnyRole, isAuthenticated, isOnline, refreshQueue, syncSingleRecord, toast]);
+
+  useEffect(() => {
+    if (isOnline && isAuthenticated && hasAnyRole('DA', 'SUPER_ADMIN')) {
+      const hasPending = operations.some((op) => op.syncStatus === 'PENDING');
+      if (hasPending) {
+        const timer = setTimeout(() => {
+          syncAllPending();
+        }, 0);
+        return () => clearTimeout(timer);
+      }
+    }
+    return undefined;
+  }, [isOnline, isAuthenticated, hasAnyRole, operations, syncAllPending]);
+
+  const queueOrSend = useCallback(async ({
+    operationType = 'CREATE',
+    entityName,
+    endpoint,
+    method = 'POST',
+    payload,
+    summary,
+    allowOffline = true,
+  }) => {
+    if (isOnline) {
+      try {
+        const data = await apiRequest(endpoint, { method, body: payload });
+        return { queuedOffline: false, data };
+      } catch (err) {
+        if (!allowOffline || !err.isNetworkError) {
+          throw err;
+        }
+      }
+    }
+
+    if (!allowOffline) {
+      throw new Error('Cannot perform this action while offline.');
+    }
+
+    const record = await enqueueOfflineOperation({
+      operationType,
+      entityName,
+      endpoint,
+      method,
+      payload,
+      summary,
+    });
+    await refreshQueue();
+    toast.warning(t('savedOffline'));
+    return { queuedOffline: true, record };
+  }, [isOnline, refreshQueue, t, toast]);
+
+  const retryOne = useCallback(async (localId) => {
+    const all = await listOfflineOperations();
+    const target = all.find((x) => x.localId === localId);
+    if (!target) return;
+    setSyncing(true);
+    try {
+      const res = await syncSingleRecord(target);
+      await refreshQueue();
+      if (res.ok) {
+        toast.success('Record synchronized.');
+      } else {
+        toast.error(res.error?.message || 'Synchronization failed');
+      }
+    } finally {
+      setSyncing(false);
+    }
+  }, [refreshQueue, syncSingleRecord, toast]);
+
+  const deleteLocalRecord = useCallback(async (localId) => {
+    await removeOfflineOperation(localId);
+    await refreshQueue();
+  }, [refreshQueue]);
+
+  const pendingCount = useMemo(
+    () => operations.filter((op) => op.syncStatus === 'PENDING' || op.syncStatus === 'FAILED').length,
+    [operations]
+  );
+
+  const value = useMemo(() => ({
+    isOnline,
+    operations,
+    pendingCount,
+    syncing,
+    refreshQueue,
+    queueOrSend,
+    syncAllPending,
+    retryOne,
+    deleteLocalRecord,
+  }), [isOnline, operations, pendingCount, syncing, refreshQueue, queueOrSend, syncAllPending, retryOne, deleteLocalRecord]);
+
+  return <OfflineContext.Provider value={value}>{children}</OfflineContext.Provider>;
+}

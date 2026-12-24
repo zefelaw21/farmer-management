@@ -1,0 +1,24 @@
+# IDE & Assistant folders
+.idea/
+.vscode/
+.kiro/
+*.iml
+
+# Environment files (keep .env.example)
+.env
+.env.*
+!.env.example
+
+# Backend build & local uploads
+backend/target/
+backend/uploads/
+
+# Frontend dependencies & build output
+frontend/node_modules/
+frontend/dist/
+frontend/dist-ssr/
+
+# OS & Logs
+.DS_Store
+Thumbs.db
+*.log

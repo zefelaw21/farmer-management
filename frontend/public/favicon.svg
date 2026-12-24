@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <rect width="64" height="64" rx="16" fill="#0d231b" />
+  <rect x="4" y="4" width="56" height="56" rx="13" fill="url(#ag)" />
+  <text x="32" y="41" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="26" font-weight="800" fill="#ffffff">AF</text>
+  <defs>
+    <linearGradient id="ag" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#1f9d6c" />
+      <stop offset="1" stop-color="#0f5c3f" />
+    </linearGradient>
+  </defs>
+</svg>

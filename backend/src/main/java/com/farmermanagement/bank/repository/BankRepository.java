@@ -1,0 +1,13 @@
+package com.farmermanagement.bank.repository;
+
+import com.farmermanagement.bank.entity.Bank;
+import org.springframework.data.jpa.repository.JpaRepository;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+public interface BankRepository extends JpaRepository<Bank, UUID> {
+    Optional<Bank> findByBankCode(String bankCode);
+    boolean existsByBankCode(String bankCode);
+    List<Bank> findByIsActiveTrue();
+}
