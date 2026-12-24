@@ -110,12 +110,23 @@ export async function uploadFile(file) {
   } catch {
     throw new ApiError('Network connection unavailable during upload.', { status: 0, isNetworkError: true });
   }
-  const data = await response.json().catch(() => null);
+  const contentType = response.headers.get('content-type') || '';
+  const data = contentType.includes('application/json')
+    ? await response.json().catch(() => null)
+    : await response.text().catch(() => null);
   if (!response.ok) {
     if (response.status === 401 && unauthorizedHandler) {
       unauthorizedHandler();
     }
-    throw new ApiError((data && data.message) || `Upload failed (${response.status})`, { status: response.status });
+    const message = (data && typeof data === 'object' && data.message)
+      ? data.message
+      : (typeof data === 'string' && data) || `Upload failed (${response.status})`;
+    const validationErrors = (data && typeof data === 'object' && data.validationErrors) ? data.validationErrors : null;
+    throw new ApiError(message, {
+      status: response.status,
+      validationErrors,
+      path: (data && typeof data === 'object' && data.path) || '/api/files/upload',
+    });
   }
   return data;
 }

@@ -378,7 +378,8 @@ export function UsersPage() {
               {ALL_ROLES.map((role) => (
                 <label key={role} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
                   <input
-                    type="checkbox"
+                    type="radio"
+                    name="create-user-role"
                     checked={form.roles.includes(role)}
                     onChange={() => toggleRole(role)}
                   />
@@ -542,7 +543,8 @@ export function UsersPage() {
                 {ALL_ROLES.map((role) => (
                   <label key={role} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
                     <input
-                      type="checkbox"
+                      type="radio"
+                      name="edit-user-role"
                       checked={editForm.roles.includes(role)}
                       onChange={() => toggleEditRole(role)}
                     />

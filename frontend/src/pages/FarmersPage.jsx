@@ -80,6 +80,7 @@ export function FarmersPage() {
   useEffect(() => {
     if (!canViewList) return undefined;
     let active = true;
+    const farmersCacheKey = filterKebeleId ? `farmers_list_${filterKebeleId}` : 'farmers_list';
     Promise.resolve().then(async () => {
       if (!active) return;
       setLoading(true);
@@ -92,12 +93,12 @@ export function FarmersPage() {
         if (!active) return;
         setFarmers(farmerList);
         setKebeles(kebeleList);
-        saveCachedData('farmers_list', farmerList).catch(() => null);
+        saveCachedData(farmersCacheKey, farmerList).catch(() => null);
         saveCachedData('kebeles_list', kebeleList).catch(() => null);
       } catch (err) {
         if (err.isNetworkError || !isOnline) {
           const [cachedFarmers, cachedKebeles] = await Promise.all([
-            loadCachedData('farmers_list'),
+            loadCachedData(farmersCacheKey),
             loadCachedData('kebeles_list'),
           ]);
           if (active && cachedFarmers) setFarmers(cachedFarmers);
@@ -456,7 +457,13 @@ export function FarmersPage() {
             />
           </FormField>
           <FormField label={t('dateOfBirth')}>
-            <input className="form-input" type="date" value={form.dateOfBirth} onChange={(e) => setForm({ ...form, dateOfBirth: e.target.value })} />
+            <input
+              className="form-input"
+              type="date"
+              max={new Date().toISOString().slice(0, 10)}
+              value={form.dateOfBirth}
+              onChange={(e) => setForm({ ...form, dateOfBirth: e.target.value })}
+            />
           </FormField>
           <FormField label={t('maritalStatus')}>
             <SearchableSelect

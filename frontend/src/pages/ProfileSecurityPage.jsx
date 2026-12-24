@@ -84,7 +84,7 @@ export function ProfileSecurityPage() {
             <h3 className="card-title">My Profile</h3>
             <button
               type="button"
-              className={`btn btn-sm profile-edit-btn ${editing ? 'btn-secondary' : 'btn-primary'}`}
+              className={`btn btn-sm profile-edit-btn ${editing ? 'btn-secondary is-editing-hide-mobile' : 'btn-primary'}`}
               onClick={() => (editing ? setEditing(false) : startEdit())}
             >
               {editing ? t('cancel') : t('edit')}

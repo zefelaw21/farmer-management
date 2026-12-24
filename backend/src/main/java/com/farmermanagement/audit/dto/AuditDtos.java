@@ -1,6 +1,7 @@
 package com.farmermanagement.audit.dto;
 
 import com.farmermanagement.audit.entity.BackupStatus;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
@@ -17,7 +18,7 @@ public final class AuditDtos {
             @NotBlank @Size(max = 255) String fileName,
             @NotBlank @Size(max = 500) String filePath,
             @Size(max = 50) String backupType,
-            Long backupSize,
+            @Min(0) Long backupSize,
             BackupStatus status
     ) {
     }

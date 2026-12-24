@@ -5,7 +5,7 @@ import { AuthProvider } from './context/AuthContext';
 import { OfflineProvider } from './context/OfflineContext';
 import { AppLayout } from './components/AppLayout';
 import { ProtectedRoute } from './components/ProtectedRoute';
-import { ToastContainer } from './components/CommonUi';
+import { LoadingState, ToastContainer } from './components/CommonUi';
 import { LoginPage } from './pages/LoginPage';
 import { FarmerPortalPage } from './pages/FarmerPortalPage';
 import { DashboardPage } from './pages/DashboardPage';
@@ -35,7 +35,10 @@ function WithLayout({ allowedRoles, element }) {
 }
 
 function FarmerViewRoute() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, initializing } = useAuth();
+  if (initializing) {
+    return <LoadingState />;
+  }
   return isAuthenticated ? <AppLayout><FarmerPortalPage /></AppLayout> : <FarmerPortalPage />;
 }
 

@@ -21,8 +21,9 @@ export function useParams() {
 
 export function matchPath(pattern, pathname) {
   if (pattern === '*') return {};
+  const cleanPath = String(pathname || '/').split(/[?#]/)[0];
   const patParts = pattern.split('/').filter(Boolean);
-  const pathParts = pathname.split('/').filter(Boolean);
+  const pathParts = cleanPath.split('/').filter(Boolean);
   if (patParts.length !== pathParts.length) return null;
   const params = {};
   for (let i = 0; i < patParts.length; i += 1) {

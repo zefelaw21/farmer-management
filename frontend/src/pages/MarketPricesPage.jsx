@@ -18,6 +18,7 @@ export function MarketPricesPage() {
   const canSuggest = hasAnyRole('SUPER_ADMIN', 'DA');
 
   const [prices, setPrices] = useState([]);
+  const [suggestions, setSuggestions] = useState([]);
   const [regions, setRegions] = useState([]);
   const [zones, setZones] = useState([]);
   const [woredas, setWoredas] = useState([]);
@@ -25,6 +26,13 @@ export function MarketPricesPage() {
   const [history, setHistory] = useState([]);
   const [historyTitle, setHistoryTitle] = useState('');
   const [historyOpen, setHistoryOpen] = useState(false);
+
+  const [reviewTarget, setReviewTarget] = useState(null);
+  const [reviewStatus, setReviewStatus] = useState('APPROVED');
+  const [reviewComment, setReviewComment] = useState('');
+  const [reviewSaving, setReviewSaving] = useState(false);
+  const [suggestionQuery, setSuggestionQuery] = useState('');
+  const [suggestionStatusFilter, setSuggestionStatusFilter] = useState('');
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -62,6 +70,11 @@ export function MarketPricesPage() {
     return matchesQuery(p, priceQuery, ['itemName', 'category', 'unit', 'currency']);
   }), [prices, categoryFilter, priceQuery]);
 
+  const filteredSuggestions = useMemo(() => suggestions.filter((s) => {
+    if (suggestionStatusFilter && s.status !== suggestionStatusFilter) return false;
+    return matchesQuery(s, suggestionQuery, ['itemName', 'category', 'unit', 'status', 'adminComment']);
+  }), [suggestions, suggestionStatusFilter, suggestionQuery]);
+
   useEffect(() => {
     let active = true;
     Promise.resolve().then(async () => {
@@ -69,8 +82,9 @@ export function MarketPricesPage() {
       setLoading(true);
       setError(null);
       try {
-        const [p, r, z, w, k] = await Promise.all([
+        const [p, s, r, z, w, k] = await Promise.all([
           marketApi.listPrices(),
+          canSuggest ? marketApi.listSuggestions().catch(() => []) : Promise.resolve([]),
           locationsApi.listRegions().catch(() => []),
           locationsApi.listZones().catch(() => []),
           locationsApi.listWoredas().catch(() => []),
@@ -78,11 +92,13 @@ export function MarketPricesPage() {
         ]);
         if (!active) return;
         setPrices(p);
+        setSuggestions(Array.isArray(s) ? s : []);
         setRegions(r);
         setZones(z);
         setWoredas(w);
         setKebeles(k);
         saveCachedData('market_prices_list', p).catch(() => null);
+        if (Array.isArray(s) && s.length) saveCachedData('price_suggestions_list', s).catch(() => null);
         if (r.length) saveCachedData('regions_list', r).catch(() => null);
         if (z.length) saveCachedData('zones_list', z).catch(() => null);
         if (w.length) saveCachedData('woredas_list', w).catch(() => null);
@@ -90,8 +106,9 @@ export function MarketPricesPage() {
       } catch (err) {
         if (!active) return;
         if (err.isNetworkError || !navigator.onLine) {
-          const [cp, cr, cz, cw, ck] = await Promise.all([
+          const [cp, cs, cr, cz, cw, ck] = await Promise.all([
             loadCachedData('market_prices_list').catch(() => null),
+            loadCachedData('price_suggestions_list').catch(() => null),
             loadCachedData('regions_list').catch(() => null),
             loadCachedData('zones_list').catch(() => null),
             loadCachedData('woredas_list').catch(() => null),
@@ -100,6 +117,7 @@ export function MarketPricesPage() {
           if (!active) return;
           if (cp) {
             setPrices(cp);
+            if (cs) setSuggestions(cs);
             if (cr) setRegions(cr);
             if (cz) setZones(cz);
             if (cw) setWoredas(cw);
@@ -115,7 +133,7 @@ export function MarketPricesPage() {
       }
     });
     return () => { active = false; };
-  }, [refreshTick]);
+  }, [canSuggest, refreshTick]);
 
   const openHistory = async (priceRow) => {
     try {
@@ -132,10 +150,10 @@ export function MarketPricesPage() {
     const itemName = editingPrice ? editingPrice.itemName : priceForm.itemName.trim();
     const unit = editingPrice ? editingPrice.unit : priceForm.unit.trim();
     if (!itemName || !unit) {
-      setError('Enter item name and unit first before requesting system market suggestion.');
+      setModalError('Enter item name and unit first before requesting system market suggestion.');
       return;
     }
-    setError(null);
+    setModalError(null);
     setPriceAnalyzing(true);
     setPriceDecision('');
     try {
@@ -151,7 +169,7 @@ export function MarketPricesPage() {
       });
       setPriceAnalysis(analysis);
     } catch (err) {
-      setError(err);
+      setModalError(err);
     } finally {
       setPriceAnalyzing(false);
     }
@@ -159,10 +177,10 @@ export function MarketPricesPage() {
 
   const handleAnalyzeSuggestion = async () => {
     if (!suggestForm.itemName.trim() || !suggestForm.unit.trim()) {
-      setError('Enter item name and unit first before requesting system market suggestion.');
+      setModalError('Enter item name and unit first before requesting system market suggestion.');
       return;
     }
-    setError(null);
+    setModalError(null);
     setSuggestAnalyzing(true);
     setSuggestDecision('');
     try {
@@ -177,9 +195,30 @@ export function MarketPricesPage() {
       });
       setSuggestAnalysis(analysis);
     } catch (err) {
-      setError(err);
+      setModalError(err);
     } finally {
       setSuggestAnalyzing(false);
+    }
+  };
+
+  const handleReviewSuggestion = async (e) => {
+    e.preventDefault();
+    if (!reviewTarget || reviewSaving) return;
+    setReviewSaving(true);
+    setModalError(null);
+    try {
+      await marketApi.reviewSuggestion(reviewTarget.id, {
+        status: reviewStatus,
+        adminComment: reviewComment.trim() || null,
+      });
+      toast.success(`Price suggestion ${reviewStatus.toLowerCase()}.`);
+      setReviewTarget(null);
+      setReviewComment('');
+      await load();
+    } catch (err) {
+      setModalError(err);
+    } finally {
+      setReviewSaving(false);
     }
   };
 
@@ -379,6 +418,132 @@ export function MarketPricesPage() {
           ]}
         />
       </div>
+
+      {canSuggest && (
+        <div className="card" style={{ marginBottom: 18 }}>
+          <div className="card-header" style={{ flexWrap: 'wrap', gap: 10 }}>
+            <h3 className="card-title">DA Price Suggestions ({filteredSuggestions.length})</h3>
+            <FilterBar
+              searchValue={suggestionQuery}
+              onSearchChange={setSuggestionQuery}
+              searchPlaceholder="Filter item, category, comment..."
+              hasActiveFilter={Boolean(suggestionQuery || suggestionStatusFilter)}
+              onClear={() => {
+                setSuggestionQuery('');
+                setSuggestionStatusFilter('');
+              }}
+              selects={[
+                {
+                  key: 'suggestionStatus',
+                  ariaLabel: 'Suggestion status filter',
+                  value: suggestionStatusFilter,
+                  onChange: setSuggestionStatusFilter,
+                  searchable: false,
+                  options: [
+                    { value: '', label: t('allStatuses') },
+                    { value: 'PENDING', label: 'PENDING' },
+                    { value: 'APPROVED', label: 'APPROVED' },
+                    { value: 'REJECTED', label: 'REJECTED' },
+                  ],
+                },
+              ]}
+            />
+          </div>
+          <DataTable
+            loading={loading}
+            rows={filteredSuggestions}
+            columns={[
+              { key: 'itemName', label: 'Item' },
+              { key: 'category', label: 'Category' },
+              { key: 'unit', label: 'Unit' },
+              { key: 'suggestedPrice', label: 'Suggested Price', numeric: true },
+              { key: 'status', label: t('status'), render: (s) => <StatusBadge value={s.status} /> },
+              { key: 'adminComment', label: 'Admin Comment' },
+              { key: 'createdAt', label: 'Submitted' },
+              ...(isSuperAdmin ? [{
+                key: 'actions',
+                label: t('actions'),
+                render: (s) => (s.status === 'PENDING' ? (
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-primary"
+                      onClick={() => {
+                        setModalError(null);
+                        setReviewTarget(s);
+                        setReviewStatus('APPROVED');
+                        setReviewComment('');
+                      }}
+                    >
+                      {t('approve')}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-danger"
+                      onClick={() => {
+                        setModalError(null);
+                        setReviewTarget(s);
+                        setReviewStatus('REJECTED');
+                        setReviewComment('');
+                      }}
+                    >
+                      {t('reject')}
+                    </button>
+                  </div>
+                ) : '—'),
+              }] : []),
+            ]}
+          />
+        </div>
+      )}
+
+      <Modal
+        open={Boolean(reviewTarget)}
+        title={`${reviewStatus === 'APPROVED' ? 'Approve' : 'Reject'} Suggestion — ${reviewTarget?.itemName || ''}`}
+        onClose={() => {
+          setModalError(null);
+          setReviewTarget(null);
+          setReviewComment('');
+        }}
+        footer={(
+          <>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => {
+                setModalError(null);
+                setReviewTarget(null);
+                setReviewComment('');
+              }}
+            >
+              {t('cancel')}
+            </button>
+            <button
+              type="submit"
+              form="review-suggestion-form"
+              className={`btn ${reviewStatus === 'APPROVED' ? 'btn-primary' : 'btn-danger'}`}
+              disabled={reviewSaving}
+            >
+              {reviewSaving ? t('loading') : (reviewStatus === 'APPROVED' ? t('approve') : t('reject'))}
+            </button>
+          </>
+        )}
+      >
+        <ErrorAlert error={modalError} onDismiss={() => setModalError(null)} />
+        <form id="review-suggestion-form" onSubmit={handleReviewSuggestion} className="form-grid">
+          <div className="form-field full" style={{ fontSize: 13 }}>
+            Suggested Price: <strong>{reviewTarget?.suggestedPrice} ETB / {reviewTarget?.unit}</strong>
+          </div>
+          <FormField label="Admin Comment (Optional)" full>
+            <textarea
+              className="form-textarea"
+              rows={3}
+              value={reviewComment}
+              onChange={(e) => setReviewComment(e.target.value)}
+            />
+          </FormField>
+        </form>
+      </Modal>
 
       <Modal
         open={priceModalOpen}

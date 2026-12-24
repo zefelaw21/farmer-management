@@ -10,4 +10,5 @@ public interface FarmerTransferRepository extends JpaRepository<FarmerTransfer, 
     List<FarmerTransfer> findByFarmerIdOrderByRequestDateDesc(UUID farmerId);
     List<FarmerTransfer> findByNewKebeleIdAndStatus(UUID newKebeleId, TransferStatus status);
     List<FarmerTransfer> findByOldKebeleIdAndStatus(UUID oldKebeleId, TransferStatus status);
+    boolean existsByFarmerIdAndStatus(UUID farmerId, TransferStatus status);
 }

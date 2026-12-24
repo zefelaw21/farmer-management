@@ -46,6 +46,7 @@ function openDb() {
 }
 
 export async function enqueueOfflineOperation({
+  userId = null,
   operationType = 'CREATE',
   entityName,
   endpoint,
@@ -57,6 +58,7 @@ export async function enqueueOfflineOperation({
   const record = {
     localId: generateUuid(),
     clientEntityId: generateUuid(),
+    userId,
     deviceId: getDeviceId(),
     operationType,
     entityName,
@@ -81,13 +83,15 @@ export async function enqueueOfflineOperation({
   });
 }
 
-export async function listOfflineOperations() {
+export async function listOfflineOperations(userId = null) {
   const db = await openDb();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE_PENDING, 'readonly');
     const req = tx.objectStore(STORE_PENDING).getAll();
     req.onsuccess = () => {
-      const items = (req.result || []).sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+      const items = (req.result || [])
+        .filter((item) => !userId || !item.userId || item.userId === userId)
+        .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
       resolve(items);
     };
     req.onerror = () => reject(req.error);
@@ -141,5 +145,15 @@ export async function loadCachedData(key) {
     const req = tx.objectStore(STORE_CACHE).get(key);
     req.onsuccess = () => resolve(req.result ? req.result.value : null);
     req.onerror = () => reject(req.error);
+  });
+}
+
+export async function clearCachedData() {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_CACHE, 'readwrite');
+    tx.objectStore(STORE_CACHE).clear();
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
   });
 }

@@ -10,6 +10,7 @@ import com.farmermanagement.common.exception.ResourceNotFoundException;
 import com.farmermanagement.farmer.entity.Farmer;
 import com.farmermanagement.farmer.entity.FarmerIdentifier;
 import com.farmermanagement.farmer.entity.FarmerIdentifierStatus;
+import com.farmermanagement.farmer.entity.FarmerStatus;
 import com.farmermanagement.farmer.repository.FarmerIdentifierRepository;
 import com.farmermanagement.farmer.repository.FarmerRepository;
 import com.farmermanagement.farmer.service.FarmerRegistrationService;
@@ -53,6 +54,9 @@ public class TransferService {
         if (oldKebele.getId().equals(newKebele.getId())) {
             throw new BusinessRuleException("New Kebele must be different from current Kebele");
         }
+        if (transferRepository.existsByFarmerIdAndStatus(farmer.getId(), TransferStatus.PENDING)) {
+            throw new BusinessRuleException("Farmer already has a pending transfer request");
+        }
 
         FarmerTransfer saved = transferRepository.save(FarmerTransfer.builder()
                 .farmer(farmer)
@@ -88,6 +92,9 @@ public class TransferService {
 
         LocalDateTime now = LocalDateTime.now();
         Farmer farmer = transfer.getFarmer();
+        if (farmer.getStatus() == FarmerStatus.DELETED) {
+            throw new BusinessRuleException("Cannot approve transfer for a deleted farmer");
+        }
 
         identifierRepository.findByFarmerIdAndIsCurrentTrue(farmer.getId()).ifPresent(oldId -> {
             oldId.setStatus(FarmerIdentifierStatus.TRANSFERRED);

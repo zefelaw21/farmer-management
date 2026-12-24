@@ -535,6 +535,7 @@ export function FarmerDetailPage() {
                   },
                   summary: `Update farmer ${editProfile.firstName}`,
                   reset: () => setEditingProfile(false),
+                  inModal: false,
                 });
               }}
               className="form-grid"
@@ -550,6 +551,15 @@ export function FarmerDetailPage() {
               </FormField>
               <FormField label={t('phoneNumber')}>
                 <input className="form-input" value={editProfile.primaryPhone} onChange={(e) => setEditProfile({ ...editProfile, primaryPhone: e.target.value })} />
+              </FormField>
+              <FormField label={t('dateOfBirth')}>
+                <input
+                  className="form-input"
+                  type="date"
+                  max={new Date().toISOString().slice(0, 10)}
+                  value={editProfile.dateOfBirth || ''}
+                  onChange={(e) => setEditProfile({ ...editProfile, dateOfBirth: e.target.value })}
+                />
               </FormField>
               <FormField label={t('gender')}>
                 <SearchableSelect
@@ -590,7 +600,9 @@ export function FarmerDetailPage() {
                 full
               />
               <div style={{ display: 'flex', gap: 8 }}>
-                <button type="submit" className="btn btn-primary">{t('update')}</button>
+                <button type="submit" className="btn btn-primary" disabled={submittingModal}>
+                  {submittingModal ? t('loading') : t('update')}
+                </button>
                 <button type="button" className="btn btn-secondary" onClick={() => setEditingProfile(false)}>{t('cancel')}</button>
               </div>
             </form>

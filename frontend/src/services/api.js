@@ -17,7 +17,7 @@ function qs(params) {
 
 export const authApi = {
   login: (body) => apiRequest('/api/auth/login', { method: 'POST', body, skipAuth: true, suppressAuthRedirect: true }),
-  me: () => apiRequest('/api/auth/me'),
+  me: (opts = {}) => apiRequest('/api/auth/me', opts),
   updateProfile: (body) => apiRequest('/api/auth/me', { method: 'PUT', body }),
   changePassword: (body) => apiRequest('/api/auth/change-password', { method: 'POST', body }),
 };
@@ -158,8 +158,8 @@ export const transfersApi = {
 };
 
 export const syncApi = {
-  queue: (body) => apiRequest('/api/sync', { method: 'POST', body }),
-  updateStatus: (syncId, body) => apiRequest(`/api/sync/${syncId}`, { method: 'PATCH', body }),
+  queue: (body, opts = {}) => apiRequest('/api/sync', { method: 'POST', body, ...opts }),
+  updateStatus: (syncId, body, opts = {}) => apiRequest(`/api/sync/${syncId}`, { method: 'PATCH', body, ...opts }),
   listMyPending: () => apiRequest('/api/sync/pending'),
   listAll: (status) => apiRequest(`/api/sync${qs({ status })}`),
 };

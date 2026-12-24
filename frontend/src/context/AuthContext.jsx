@@ -2,10 +2,32 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AuthContext } from './contextObjects';
 import { authApi, bankApi } from '../services/api';
 import { getStoredToken, setStoredToken, setUnauthorizedHandler } from '../services/apiClient';
+import { clearCachedData } from '../utils/offlineDb';
 import { useLanguage, useToast } from '../hooks/useApp';
 
 const USER_CACHE_KEY = 'agrifin_cached_user';
 const OFFICER_CACHE_KEY = 'agrifin_cached_officer';
+
+function sanitizeCachedUser(profile) {
+  if (!profile || typeof profile !== 'object') return null;
+  const copy = { ...profile };
+  delete copy.accessToken;
+  return copy;
+}
+
+function isTokenExpired(token) {
+  if (!token) return true;
+  try {
+    const parts = String(token).split('.');
+    if (parts.length < 2) return true;
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const json = JSON.parse(atob(base64));
+    if (!json || typeof json.exp !== 'number') return false;
+    return Date.now() >= json.exp * 1000;
+  } catch {
+    return true;
+  }
+}
 
 function readCachedJson(key) {
   try {
@@ -35,6 +57,7 @@ export function AuthProvider({ children }) {
     setStoredToken(null);
     writeCachedJson(USER_CACHE_KEY, null);
     writeCachedJson(OFFICER_CACHE_KEY, null);
+    clearCachedData().catch(() => null);
     setUser(null);
     setOfficerProfile(null);
   }, []);
@@ -74,17 +97,20 @@ export function AuthProvider({ children }) {
       return;
     }
     let active = true;
-    authApi.me()
+    authApi.me({ suppressAuthRedirect: true })
       .then(async (profile) => {
         if (!active) return;
-        setUser(profile);
-        writeCachedJson(USER_CACHE_KEY, profile);
-        await loadBankProfileIfOfficer(profile);
+        const safeProfile = sanitizeCachedUser(profile);
+        setUser(safeProfile);
+        writeCachedJson(USER_CACHE_KEY, safeProfile);
+        await loadBankProfileIfOfficer(safeProfile);
       })
       .catch((err) => {
         if (!active) return;
-        // If the user opened the app offline, keep their last cached login session.
-        const cachedUser = err?.isNetworkError ? readCachedJson(USER_CACHE_KEY) : null;
+        // If the user opened the app offline and token is not expired, keep cached login session.
+        const cachedUser = err?.isNetworkError && !isTokenExpired(token)
+          ? readCachedJson(USER_CACHE_KEY)
+          : null;
         if (cachedUser) {
           setUser(cachedUser);
           setOfficerProfile(readCachedJson(OFFICER_CACHE_KEY));
@@ -103,9 +129,10 @@ export function AuthProvider({ children }) {
   const login = useCallback(async (username, password) => {
     const res = await authApi.login({ username, password });
     setStoredToken(res.accessToken);
-    setUser(res);
-    writeCachedJson(USER_CACHE_KEY, res);
-    await loadBankProfileIfOfficer(res);
+    const safeUser = sanitizeCachedUser(res);
+    setUser(safeUser);
+    writeCachedJson(USER_CACHE_KEY, safeUser);
+    await loadBankProfileIfOfficer(safeUser);
     return res;
   }, [loadBankProfileIfOfficer]);
 
@@ -118,8 +145,9 @@ export function AuthProvider({ children }) {
     if (res.accessToken) {
       setStoredToken(res.accessToken);
     }
-    setUser(res);
-    writeCachedJson(USER_CACHE_KEY, res);
+    const safeUser = sanitizeCachedUser(res);
+    setUser(safeUser);
+    writeCachedJson(USER_CACHE_KEY, safeUser);
     return res;
   }, []);
 

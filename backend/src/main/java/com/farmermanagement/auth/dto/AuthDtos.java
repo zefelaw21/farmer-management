@@ -19,7 +19,7 @@ public final class AuthDtos {
 
     public record ChangePasswordRequest(
             @NotBlank String currentPassword,
-            @NotBlank String newPassword
+            @NotBlank @Size(min = 6, max = 100) String newPassword
     ) {
     }
 

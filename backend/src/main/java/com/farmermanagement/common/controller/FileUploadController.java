@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.MalformedURLException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -28,6 +29,20 @@ public class FileUploadController {
     private static final Set<String> ALLOWED_EXTENSIONS = Set.of("jpg", "jpeg", "png", "webp", "gif", "pdf");
     private final Path uploadRoot = Path.of("uploads").toAbsolutePath().normalize();
 
+    private boolean matchesMagicBytes(String ext, byte[] header, int read) {
+        if (read < 4) return false;
+        return switch (ext) {
+            case "jpg", "jpeg" -> (header[0] & 0xFF) == 0xFF && (header[1] & 0xFF) == 0xD8 && (header[2] & 0xFF) == 0xFF;
+            case "png" -> (header[0] & 0xFF) == 0x89 && header[1] == 0x50 && header[2] == 0x4E && header[3] == 0x47;
+            case "gif" -> header[0] == 'G' && header[1] == 'I' && header[2] == 'F' && header[3] == '8';
+            case "pdf" -> header[0] == '%' && header[1] == 'P' && header[2] == 'D' && header[3] == 'F';
+            case "webp" -> read >= 12
+                    && header[0] == 'R' && header[1] == 'I' && header[2] == 'F' && header[3] == 'F'
+                    && header[8] == 'W' && header[9] == 'E' && header[10] == 'B' && header[11] == 'P';
+            default -> false;
+        };
+    }
+
     @PostMapping(value = "/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<Map<String, String>> upload(@RequestParam("file") MultipartFile file) {
@@ -42,13 +57,23 @@ public class FileUploadController {
         }
 
         try {
+            byte[] header = new byte[12];
+            int read;
+            try (InputStream probe = file.getInputStream()) {
+                read = probe.read(header);
+            }
+            if (!matchesMagicBytes(ext, header, read)) {
+                throw new BusinessRuleException("File content does not match ." + ext + " format");
+            }
             Files.createDirectories(uploadRoot);
             String storedName = UUID.randomUUID() + "." + ext;
             Path target = uploadRoot.resolve(storedName).normalize();
             if (!target.startsWith(uploadRoot)) {
                 throw new BusinessRuleException("Invalid file path");
             }
-            Files.copy(file.getInputStream(), target, StandardCopyOption.REPLACE_EXISTING);
+            try (InputStream in = file.getInputStream()) {
+                Files.copy(in, target, StandardCopyOption.REPLACE_EXISTING);
+            }
             return ResponseEntity.ok(Map.of(
                     "fileName", storedName,
                     "fileUrl", "/api/files/" + storedName
@@ -81,8 +106,11 @@ public class FileUploadController {
             }
         } catch (IOException ignored) {
         }
+        boolean isPdf = fileName.toLowerCase(Locale.ROOT).endsWith(".pdf");
         return ResponseEntity.ok()
                 .contentType(mediaType)
+                .header("X-Content-Type-Options", "nosniff")
+                .header(HttpHeaders.CONTENT_DISPOSITION, (isPdf ? "attachment" : "inline") + "; filename=\"" + fileName + "\"")
                 .header(HttpHeaders.CACHE_CONTROL, "max-age=3600")
                 .body(resource);
     }

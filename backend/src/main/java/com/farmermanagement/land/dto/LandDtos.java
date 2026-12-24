@@ -1,5 +1,6 @@
 package com.farmermanagement.land.dto;
 
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -15,7 +16,7 @@ public final class LandDtos {
 
     public record LandPlotRequest(
             @Size(max = 120) String landName,
-            @NotNull BigDecimal areaSize,
+            @NotNull @DecimalMin("0.01") BigDecimal areaSize,
             @NotBlank @Size(max = 30) String areaUnit,
             BigDecimal latitude,
             BigDecimal longitude,

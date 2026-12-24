@@ -122,6 +122,9 @@ public class FarmerLookupService {
         }
 
         String q = trimmed.toLowerCase(Locale.ROOT);
+        if (q.length() < 3) {
+            throw new BusinessRuleException("Enter at least 3 characters to search by name or phone");
+        }
         List<FarmerReadOnlyViewResponse> results = new ArrayList<>();
         for (Farmer farmer : farmerRepository.findByStatus(FarmerStatus.ACTIVE)) {
             String fullName = formatName(farmer);
@@ -145,7 +148,7 @@ public class FarmerLookupService {
 
             if (matchesBasic || matchesContact) {
                 results.add(toReadOnlyView(farmer, code, contacts));
-                if (results.size() >= 20) {
+                if (results.size() >= 10) {
                     break;
                 }
             }

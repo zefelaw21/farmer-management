@@ -15,6 +15,7 @@
 
   --brand-50: #ebf8f2;
   --brand-100: #d0efe1;
+  --brand-400: #1ea873;
   --brand-500: #158057;
   --brand-600: #0f6846;
   --brand-700: #0b5136;
@@ -471,6 +472,14 @@ a {
   padding: 8px 10px;
   border-radius: 9px;
   background: var(--bg-subtle);
+}
+
+.notif-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  max-width: 100%;
 }
 
 .notif-mobile-tabs,
@@ -1026,7 +1035,13 @@ a {
 .badge-amber { background: var(--accent-amber-bg); color: #92400e; }
 .badge-red { background: var(--accent-red-bg); color: var(--accent-red); }
 .badge-blue { background: var(--accent-blue-bg); color: var(--accent-blue); }
+.badge-info { background: var(--accent-blue-bg); color: var(--accent-blue); }
 .badge-gray { background: #e5e7eb; color: #374151; }
+
+.muted {
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
 
 .pill-btn {
   display: inline-flex;
@@ -1174,6 +1189,7 @@ a {
   padding: 14px 20px;
   border-top: 1px solid var(--border-color);
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 10px;
   background: var(--bg-subtle);
@@ -1778,7 +1794,15 @@ a {
   .notif-publish-label {
     display: none;
   }
-  .notif-mobile-tabs,
+  .notif-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  max-width: 100%;
+}
+
+.notif-mobile-tabs,
   .audit-mobile-tabs {
     display: flex;
     gap: 6px;
@@ -1965,6 +1989,12 @@ a {
     line-height: 1.2;
     min-height: 24px;
     border-radius: 6px;
+  }
+  .profile-edit-btn.is-editing-hide-mobile {
+    display: none;
+  }
+  .grid-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 

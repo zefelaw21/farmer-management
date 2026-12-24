@@ -12,13 +12,14 @@ export function BrowserRouter({ children }) {
   }, []);
 
   const navigate = useCallback((to, { replace = false } = {}) => {
-    if (to === window.location.pathname) return;
+    const current = `${window.location.pathname}${window.location.search}`;
+    if (to === current) return;
     if (replace) {
       window.history.replaceState({}, '', to);
     } else {
       window.history.pushState({}, '', to);
     }
-    setPathname(to);
+    setPathname(String(to || '/').split(/[?#]/)[0] || '/');
   }, []);
 
   const value = useMemo(() => ({ pathname, params: {}, navigate }), [pathname, navigate]);
@@ -29,18 +30,32 @@ export function Routes({ children }) {
   const { pathname, navigate } = useContextOrDefault();
   const routeList = Children.toArray(children).filter(isValidElement);
 
+  let matchedElement = null;
+  let matchedParams = null;
   for (const route of routeList) {
     const path = route.props.path || '/';
     const matched = matchPath(path, pathname);
     if (matched) {
-      return (
-        <RouterContext.Provider value={{ pathname, params: matched, navigate }}>
-          {route.props.element}
-        </RouterContext.Provider>
-      );
+      matchedElement = route.props.element;
+      matchedParams = matched;
+      break;
     }
   }
-  return null;
+
+  const contextValue = useMemo(
+    () => (matchedParams ? { pathname, params: matchedParams, navigate } : null),
+    [pathname, matchedParams, navigate],
+  );
+
+  if (!matchedElement || !contextValue) {
+    return null;
+  }
+
+  return (
+    <RouterContext.Provider value={contextValue}>
+      {matchedElement}
+    </RouterContext.Provider>
+  );
 }
 
 function useContextOrDefault() {

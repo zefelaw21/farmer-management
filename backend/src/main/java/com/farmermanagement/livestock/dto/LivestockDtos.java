@@ -1,5 +1,7 @@
 package com.farmermanagement.livestock.dto;
 
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -23,10 +25,10 @@ public final class LivestockDtos {
             @NotNull UUID livestockTypeId,
             @Size(max = 100) String breed,
             @Size(max = 80) String purpose,
-            @NotNull Long quantity,
+            @NotNull @Min(1) Long quantity,
             @Size(max = 50) String condition,
-            BigDecimal unitValue,
-            BigDecimal totalValue,
+            @DecimalMin("0.00") BigDecimal unitValue,
+            @DecimalMin("0.00") BigDecimal totalValue,
             @Size(max = 500) String photoUrl
     ) {
     }
@@ -40,9 +42,9 @@ public final class LivestockDtos {
 
     public record LivestockEventRequest(
             @NotBlank @Size(max = 50) String eventType,
-            @NotNull Long quantity,
+            @NotNull @Min(1) Long quantity,
             @NotNull LocalDate eventDate,
-            BigDecimal unitValue,
+            @DecimalMin("0.00") BigDecimal unitValue,
             String description
     ) {
     }
@@ -55,7 +57,7 @@ public final class LivestockDtos {
 
     public record LivestockProductRequest(
             @NotBlank @Size(max = 100) String productType,
-            @NotNull BigDecimal quantity,
+            @NotNull @DecimalMin("0.01") BigDecimal quantity,
             @Size(max = 30) String unit
     ) {
     }

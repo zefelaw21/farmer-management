@@ -1,5 +1,5 @@
 // Bump this version name when you want users to refresh all cached app files.
-const CACHE_NAME = 'agrifin-app-v1';
+const CACHE_NAME = 'agrifin-app-v2';
 
 // Core files needed to open the app shell when offline.
 const APP_SHELL_FILES = [
@@ -7,6 +7,8 @@ const APP_SHELL_FILES = [
   '/index.html',
   '/manifest.webmanifest',
   '/favicon.svg',
+  '/icon-192.png',
+  '/icon-512.png',
   '/icons.svg',
 ];
 
@@ -28,7 +30,10 @@ self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE_NAME);
     const assetUrls = await getBuiltAssetUrls();
-    await cache.addAll([...APP_SHELL_FILES, ...assetUrls]);
+    const allUrls = [...new Set([...APP_SHELL_FILES, ...assetUrls])];
+    await Promise.allSettled(
+      allUrls.map((url) => cache.add(url).catch(() => null))
+    );
     await self.skipWaiting();
   })());
 });
@@ -52,17 +57,40 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
 
   const url = new URL(request.url);
-  // Skip external URLs and backend API requests (those are handled by IndexedDB offline queue).
+
+  // Cache uploaded images (/api/files/...) with network-first + offline cache fallback.
+  if (url.pathname.startsWith('/api/files/')) {
+    event.respondWith((async () => {
+      try {
+        const res = await fetch(request);
+        if (res && res.ok) {
+          const cache = await caches.open(CACHE_NAME);
+          cache.put(request, res.clone()).catch(() => null);
+        }
+        return res;
+      } catch {
+        const cached = await caches.match(request);
+        return cached || Response.error();
+      }
+    })());
+    return;
+  }
+
+  // Skip external URLs and other backend API requests (handled by IndexedDB offline queue).
   if (url.origin !== self.location.origin || url.pathname.startsWith('/api/')) {
     return;
   }
 
   // For page navigation (e.g. opening /, /farmers, /offline-sync):
-  // Try internet first so the user gets updates; fall back to cached index.html if offline.
+  // Try internet first and refresh cached index.html; fall back to cached index.html if offline.
   if (request.mode === 'navigate') {
     event.respondWith((async () => {
       try {
         const networkResponse = await fetch(request);
+        if (networkResponse && networkResponse.ok && url.pathname === '/') {
+          const cache = await caches.open(CACHE_NAME);
+          cache.put('/index.html', networkResponse.clone()).catch(() => null);
+        }
         return networkResponse;
       } catch {
         const cachedPage = await caches.match('/index.html');
@@ -78,11 +106,15 @@ self.addEventListener('fetch', (event) => {
     const cached = await caches.match(request);
     if (cached) return cached;
 
-    const networkResponse = await fetch(request);
-    if (networkResponse && networkResponse.ok) {
-      const cache = await caches.open(CACHE_NAME);
-      cache.put(request, networkResponse.clone());
+    try {
+      const networkResponse = await fetch(request);
+      if (networkResponse && networkResponse.ok) {
+        const cache = await caches.open(CACHE_NAME);
+        cache.put(request, networkResponse.clone()).catch(() => null);
+      }
+      return networkResponse;
+    } catch {
+      return Response.error();
     }
-    return networkResponse;
   })());
 });

@@ -47,6 +47,9 @@ public class LoanApplicationService {
 
     @Transactional(readOnly = true)
     public BankFarmerSearchResponse searchFarmerByCode(String farmerCode) {
+        if (!bankScopeService.isSuperAdmin()) {
+            bankScopeService.requireCurrentOfficer();
+        }
         BankFarmerLookupResponse lookup = farmerLookupService.lookupByCode(farmerCode);
         if (lookup.transferred() || lookup.farmerProfile() == null) {
             return new BankFarmerSearchResponse(lookup, List.of());
@@ -101,7 +104,7 @@ public class LoanApplicationService {
         UUID bankId = bankScopeService.requireCurrentOfficer().getBank().getId();
         if (branchId != null) {
             BankBranch branch = bankScopeService.requireBranch(branchId);
-            bankScopeService.assertCanAccessBank(branch.getBank().getId());
+            bankScopeService.assertCanOperateOnBranch(branch.getBank().getId(), branchId);
             applications = applicationRepository.findByBranchIdOrderByApplicationDateDesc(branchId);
         } else if (farmerId != null) {
             applications = applicationRepository.findByFarmerIdAndBankIdOrderByApplicationDateDesc(farmerId, bankId);

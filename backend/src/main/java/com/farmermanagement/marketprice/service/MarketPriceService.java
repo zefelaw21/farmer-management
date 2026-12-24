@@ -1,6 +1,7 @@
 package com.farmermanagement.marketprice.service;
 
 import com.farmermanagement.audit.service.AuditService;
+import com.farmermanagement.auth.entity.RoleName;
 import com.farmermanagement.common.exception.BusinessRuleException;
 import com.farmermanagement.common.exception.ResourceNotFoundException;
 import com.farmermanagement.location.entity.Kebele;
@@ -19,6 +20,7 @@ import com.farmermanagement.marketprice.entity.PriceSuggestionStatus;
 import com.farmermanagement.marketprice.repository.MarketPriceHistoryRepository;
 import com.farmermanagement.marketprice.repository.MarketPriceRepository;
 import com.farmermanagement.marketprice.repository.PriceSuggestionRepository;
+import com.farmermanagement.security.AccessScopeService;
 import com.farmermanagement.security.SecurityUtils;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -44,6 +46,7 @@ public class MarketPriceService {
     private final ZoneRepository zoneRepository;
     private final WoredaRepository woredaRepository;
     private final KebeleRepository kebeleRepository;
+    private final AccessScopeService scopeService;
     private final SecurityUtils securityUtils;
     private final AuditService auditService;
 
@@ -136,8 +139,16 @@ public class MarketPriceService {
 
     @Transactional
     public PriceSuggestionResponse submitSuggestion(CreatePriceSuggestionRequest req) {
-        Kebele kebele = req.kebeleId() != null
-                ? kebeleRepository.findById(req.kebeleId())
+        UUID effectiveKebeleId = req.kebeleId();
+        if (!securityUtils.hasRole(RoleName.SUPER_ADMIN) && securityUtils.hasRole(RoleName.DA)) {
+            if (effectiveKebeleId != null) {
+                scopeService.assertCanManageKebele(effectiveKebeleId);
+            } else {
+                effectiveKebeleId = scopeService.requireAssignedKebeleForCurrentDa();
+            }
+        }
+        Kebele kebele = effectiveKebeleId != null
+                ? kebeleRepository.findById(effectiveKebeleId)
                 .orElseThrow(() -> new ResourceNotFoundException("Kebele not found: " + req.kebeleId()))
                 : null;
         PriceSuggestion saved = suggestionRepository.save(PriceSuggestion.builder()

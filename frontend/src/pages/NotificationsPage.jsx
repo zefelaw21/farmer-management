@@ -183,7 +183,7 @@ export function NotificationsPage() {
         <div className={`card notif-pane ${mobileTab !== 'notifications' ? 'is-hidden-mobile' : ''}`}>
           <div className="card-header" style={{ flexWrap: 'wrap', gap: 8 }}>
             <h3 className="card-title">My Notifications ({filteredNotifications.length})</h3>
-            <div className="notif-filter-row" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', maxWidth: '100%' }}>
+            <div className="notif-filter-row">
               <FilterBar
                 searchValue={notifQuery}
                 onSearchChange={setNotifQuery}
@@ -253,11 +253,11 @@ export function NotificationsPage() {
                   onChange: setAnnounceRoleFilter,
                   searchable: false,
                   options: [
-                    { value: '', label: 'All Roles' },
-                    { value: 'DA', label: 'DA' },
-                    { value: 'BANK_SUPER_OFFICER', label: 'BANK_SUPER_OFFICER' },
-                    { value: 'BANK_SUB_OFFICER', label: 'BANK_SUB_OFFICER' },
-                    { value: 'FARMER', label: 'FARMER' },
+                    { value: '', label: t('allRoles') },
+                    { value: 'DA', label: t('DA') },
+                    { value: 'BANK_SUPER_OFFICER', label: t('BANK_SUPER_OFFICER') },
+                    { value: 'BANK_SUB_OFFICER', label: t('BANK_SUB_OFFICER') },
+                    { value: 'FARMER', label: t('FARMER') },
                   ],
                 },
               ]}

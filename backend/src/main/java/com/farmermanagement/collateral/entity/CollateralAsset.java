@@ -21,6 +21,7 @@ import jakarta.persistence.OneToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -89,6 +90,10 @@ public class CollateralAsset {
 
     @Column(name = "is_removed")
     private Boolean isRemoved;
+
+    @Version
+    @Column(name = "version")
+    private Long version;
 
     @Column(name = "removal_reason", length = 500)
     private String removalReason;

@@ -2,6 +2,7 @@ package com.farmermanagement.collateral.dto;
 
 import com.farmermanagement.collateral.entity.CollateralAssetType;
 import com.farmermanagement.collateral.entity.CollateralStatus;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
@@ -16,14 +17,14 @@ public final class CollateralDtos {
     public record RegisterCollateralRequest(
             @NotNull CollateralAssetType assetType,
             @NotNull UUID assetId,
-            BigDecimal estimatedValue,
-            BigDecimal currentValue,
+            @DecimalMin("0.00") BigDecimal estimatedValue,
+            @DecimalMin("0.00") BigDecimal currentValue,
             @Size(max = 500) String photoUrl
     ) {
     }
 
     public record UpdateCollateralValueRequest(
-            @NotNull BigDecimal newValue,
+            @NotNull @DecimalMin("0.01") BigDecimal newValue,
             String reason
     ) {
     }

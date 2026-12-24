@@ -1,5 +1,7 @@
 package com.farmermanagement.asset.dto;
 
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
@@ -15,8 +17,8 @@ public final class OtherAssetDtos {
             @NotBlank @Size(max = 120) String assetName,
             @Size(max = 80) String category,
             String description,
-            Long quantity,
-            BigDecimal estimatedValue,
+            @Min(1) Long quantity,
+            @DecimalMin("0.00") BigDecimal estimatedValue,
             @Size(max = 50) String condition,
             @Size(max = 500) String photoUrl
     ) {

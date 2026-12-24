@@ -68,7 +68,10 @@ export function SearchableSelect({
     const handleEsc = (e) => {
       if (e.key === 'Escape') setOpen(false);
     };
-    const handleReposition = () => updateMenuPosition();
+    const handleReposition = (e) => {
+      if (e?.target?.closest?.('.searchable-select-menu')) return;
+      updateMenuPosition();
+    };
 
     document.addEventListener('mousedown', handleOutside);
     document.addEventListener('keydown', handleEsc);
@@ -204,7 +207,7 @@ export function SearchableSelect({
             className="searchable-select-list"
             style={menuStyle.maxListHeight ? { maxHeight: menuStyle.maxListHeight } : undefined}
           >
-            {allowEmpty && (
+            {allowEmpty && !(query.trim() && filteredOptions.length === 0) && (
               <button
                 type="button"
                 className={`searchable-select-option ${!normalizedValue ? 'is-selected' : ''}`}

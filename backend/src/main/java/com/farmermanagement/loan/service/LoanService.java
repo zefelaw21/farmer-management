@@ -74,6 +74,11 @@ public class LoanService {
         }
 
         BigDecimal approvedAmount = req.approvedAmount().setScale(2, RoundingMode.HALF_UP);
+        if (application.getRequestedAmount() != null
+                && approvedAmount.compareTo(application.getRequestedAmount()) > 0) {
+            throw new BusinessRuleException("Approved amount cannot exceed requested amount ("
+                    + application.getRequestedAmount() + ")");
+        }
         BigDecimal interestRate = req.interestRate().setScale(4, RoundingMode.HALF_UP);
         int termMonths = req.loanTermMonths();
         LocalDate disbursementDate = req.disbursementDate() != null ? req.disbursementDate() : LocalDate.now();
@@ -160,7 +165,7 @@ public class LoanService {
             UUID bankId = bankScopeService.requireCurrentOfficer().getBank().getId();
             if (branchId != null) {
                 var branch = bankScopeService.requireBranch(branchId);
-                bankScopeService.assertCanAccessBank(branch.getBank().getId());
+                bankScopeService.assertCanOperateOnBranch(branch.getBank().getId(), branchId);
                 loans = loanRepository.findByOriginatingBranchIdOrderByCreatedAtDesc(branchId);
             } else if (farmerId != null) {
                 loans = loanRepository.findByFarmerIdAndBankIdOrderByCreatedAtDesc(farmerId, bankId);

@@ -140,6 +140,15 @@ export function LoansPage() {
       });
       toast.success('Loan created and repayment schedule generated.');
       setCreateOpen(false);
+      setLoanForm({
+        applicationId: '',
+        approvedAmount: '',
+        interestRate: '12.0000',
+        loanTermMonths: '12',
+        disbursementDate: '',
+      });
+      setFarmerProperties([]);
+      setSelectedCollateralValues({});
       await load();
     } catch (err) {
       setModalError(err);
@@ -212,6 +221,15 @@ export function LoansPage() {
             className="btn btn-primary"
             onClick={() => {
               setModalError(null);
+              setLoanForm({
+                applicationId: '',
+                approvedAmount: '',
+                interestRate: '12.0000',
+                loanTermMonths: '12',
+                disbursementDate: '',
+              });
+              setFarmerProperties([]);
+              setSelectedCollateralValues({});
               setCreateOpen(true);
             }}
           >
@@ -302,13 +320,40 @@ export function LoansPage() {
         title="Create Loan from Approved Application"
         onClose={() => {
           setModalError(null);
+          setLoanForm({
+            applicationId: '',
+            approvedAmount: '',
+            interestRate: '12.0000',
+            loanTermMonths: '12',
+            disbursementDate: '',
+          });
+          setFarmerProperties([]);
+          setSelectedCollateralValues({});
           setCreateOpen(false);
         }}
         footer={(() => {
           const selectedApp = approvedApps.find((a) => a.id === loanForm.applicationId);
           return (
             <>
-              <button type="button" className="btn btn-secondary" onClick={() => setCreateOpen(false)}>{t('cancel')}</button>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => {
+                  setModalError(null);
+                  setLoanForm({
+                    applicationId: '',
+                    approvedAmount: '',
+                    interestRate: '12.0000',
+                    loanTermMonths: '12',
+                    disbursementDate: '',
+                  });
+                  setFarmerProperties([]);
+                  setSelectedCollateralValues({});
+                  setCreateOpen(false);
+                }}
+              >
+                {t('cancel')}
+              </button>
               <button
                 type="submit"
                 form="create-loan-form"
@@ -567,7 +612,16 @@ export function LoansPage() {
         }}
         footer={(
           <>
-            <button type="button" className="btn btn-secondary" onClick={() => setRepayLoan(null)}>{t('cancel')}</button>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => {
+                setModalError(null);
+                setRepayLoan(null);
+              }}
+            >
+              {t('cancel')}
+            </button>
             <button type="submit" form="repay-form" className="btn btn-primary">{t('save')}</button>
           </>
         )}

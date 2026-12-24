@@ -45,17 +45,17 @@ public class UserService {
         if (userRepository.existsByUsername(request.username())) {
             throw new ConflictException("Username already exists: " + request.username());
         }
-        if (request.phoneNumber() != null && !request.phoneNumber().isBlank()
-                && userRepository.existsByPhoneNumber(request.phoneNumber())) {
-            throw new ConflictException("Phone number already exists: " + request.phoneNumber());
+        String phone = blankToNull(request.phoneNumber());
+        if (phone != null && userRepository.existsByPhoneNumber(phone)) {
+            throw new ConflictException("Phone number already exists: " + phone);
         }
 
         User user = userRepository.save(User.builder()
-                .fullName(request.fullName())
-                .username(request.username())
+                .fullName(request.fullName().trim())
+                .username(request.username().trim())
                 .password(passwordEncoder.encode(request.password()))
-                .phoneNumber(request.phoneNumber())
-                .email(request.email())
+                .phoneNumber(phone)
+                .email(blankToNull(request.email()))
                 .profilePhoto(blankToNull(request.profilePhoto()))
                 .isActive(true)
                 .build());

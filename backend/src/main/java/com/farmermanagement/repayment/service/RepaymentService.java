@@ -104,13 +104,6 @@ public class RepaymentService {
         if (newOutstanding.compareTo(BigDecimal.ZERO) == 0) {
             loan.setStatus(LoanStatus.PAID);
             collateralReleased = releaseLoanCollaterals(loan, paymentDate);
-        } else if (loan.getStatus() == LoanStatus.DEFAULTED
-                && (loan.getDueDate() == null || !loan.getDueDate().isBefore(LocalDate.now()))) {
-            boolean anyOverdueLeft = scheduleRepository.findByLoanIdOrderByInstallmentNumberAsc(loan.getId()).stream()
-                    .anyMatch(s -> s.getStatus() == InstallmentStatus.OVERDUE);
-            if (!anyOverdueLeft) {
-                loan.setStatus(LoanStatus.ACTIVE);
-            }
         }
         Loan savedLoan = loanRepository.save(loan);
 

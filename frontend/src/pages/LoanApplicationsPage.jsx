@@ -920,11 +920,22 @@ export function LoanApplicationsPage() {
         title="Reject Loan Application"
         onClose={() => {
           setModalError(null);
+          setRejectionReason('');
           setRejectTarget(null);
         }}
         footer={(
           <>
-            <button type="button" className="btn btn-secondary" onClick={() => setRejectTarget(null)}>{t('cancel')}</button>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => {
+                setModalError(null);
+                setRejectionReason('');
+                setRejectTarget(null);
+              }}
+            >
+              {t('cancel')}
+            </button>
             <button type="submit" form="reject-app-form" className="btn btn-danger">{t('reject')}</button>
           </>
         )}

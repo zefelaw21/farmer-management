@@ -18,10 +18,13 @@ import com.farmermanagement.loan.repository.LoanRepository;
 import com.farmermanagement.security.AccessScopeService;
 import com.farmermanagement.security.SecurityUtils;
 import com.farmermanagement.transfer.repository.FarmerTransferRepository;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -38,6 +41,9 @@ public class FarmerDeletionService {
     private final AccessScopeService scopeService;
     private final SecurityUtils securityUtils;
     private final AuditService auditService;
+
+    @PersistenceContext
+    private EntityManager entityManager;
 
     @Transactional
     public void softDelete(UUID farmerId) {
@@ -86,6 +92,38 @@ public class FarmerDeletionService {
         }
         auditService.log("PERMANENT_DELETE", "farmers", farmerId,
                 Map.of("status", farmer.getStatus().name()), null);
+        cleanupFarmerChildRecords(farmerId);
         farmerRepository.delete(farmer);
+    }
+
+    private void cleanupFarmerChildRecords(UUID farmerId) {
+        if (entityManager == null) {
+            return;
+        }
+        List<String> jpqlDeletes = List.of(
+                "DELETE FROM CollateralValueHistory h WHERE h.collateralAsset.farmer.id = :farmerId",
+                "DELETE FROM CollateralAsset c WHERE c.farmer.id = :farmerId",
+                "DELETE FROM ProductionRecord p WHERE p.farmer.id = :farmerId",
+                "DELETE FROM LandCrop lc WHERE lc.landPlot.farmer.id = :farmerId",
+                "DELETE FROM LandDocument ld WHERE ld.landPlot.farmer.id = :farmerId",
+                "DELETE FROM LandPlot lp WHERE lp.farmer.id = :farmerId",
+                "DELETE FROM LivestockEvent le WHERE le.livestock.farmer.id = :farmerId",
+                "DELETE FROM LivestockProduct lpr WHERE lpr.livestock.farmer.id = :farmerId",
+                "DELETE FROM Livestock l WHERE l.farmer.id = :farmerId",
+                "DELETE FROM HoneyProduction hp WHERE hp.beehive.farmer.id = :farmerId",
+                "DELETE FROM BeehiveEvent be WHERE be.beehive.farmer.id = :farmerId",
+                "DELETE FROM Beehive b WHERE b.farmer.id = :farmerId",
+                "DELETE FROM OtherAssetPhoto op WHERE op.otherAsset.farmer.id = :farmerId",
+                "DELETE FROM OtherAsset oa WHERE oa.farmer.id = :farmerId",
+                "DELETE FROM FamilyMemberEvent fe WHERE fe.familyMember.farmer.id = :farmerId",
+                "DELETE FROM FamilyMember fm WHERE fm.farmer.id = :farmerId",
+                "DELETE FROM FarmerHistoryEntry fh WHERE fh.farmer.id = :farmerId",
+                "DELETE FROM FarmerContact fc WHERE fc.farmer.id = :farmerId",
+                "DELETE FROM FarmerHouse fhs WHERE fhs.farmer.id = :farmerId",
+                "DELETE FROM FarmerIdentifier fi WHERE fi.farmer.id = :farmerId"
+        );
+        for (String query : jpqlDeletes) {
+            entityManager.createQuery(query).setParameter("farmerId", farmerId).executeUpdate();
+        }
     }
 }

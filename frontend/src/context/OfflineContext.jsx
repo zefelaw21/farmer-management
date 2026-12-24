@@ -11,33 +11,38 @@ import {
 import { useAuth, useLanguage, useToast } from '../hooks/useApp';
 
 export function OfflineProvider({ children }) {
-  const { isAuthenticated, hasAnyRole } = useAuth();
+  const { user, isAuthenticated, hasAnyRole } = useAuth();
   const { t } = useLanguage();
   const toast = useToast();
   const [isOnline, setIsOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
   const [operations, setOperations] = useState([]);
   const [syncing, setSyncing] = useState(false);
   const syncingRef = useRef(false);
+  const autoSyncBlockedRef = useRef(false);
+  const currentUserId = user?.userId || null;
 
   const refreshQueue = useCallback(async () => {
     try {
-      const list = await listOfflineOperations();
+      const list = await listOfflineOperations(currentUserId);
       setOperations(list);
     } catch {
       setOperations([]);
     }
-  }, []);
+  }, [currentUserId]);
 
   useEffect(() => {
     let active = true;
-    listOfflineOperations()
+    listOfflineOperations(currentUserId)
       .then((list) => { if (active) setOperations(list); })
       .catch(() => { if (active) setOperations([]); });
     return () => { active = false; };
-  }, []);
+  }, [currentUserId]);
 
   useEffect(() => {
-    const onOnline = () => setIsOnline(true);
+    const onOnline = () => {
+      autoSyncBlockedRef.current = false;
+      setIsOnline(true);
+    };
     const onOffline = () => setIsOnline(false);
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
@@ -49,6 +54,7 @@ export function OfflineProvider({ children }) {
 
   const syncSingleRecord = useCallback(async (item) => {
     let syncRecordId = item.backendSyncId;
+    let deduplicated = false;
     if (!syncRecordId) {
       try {
         const queued = await syncApi.queue({
@@ -57,7 +63,7 @@ export function OfflineProvider({ children }) {
           entityName: item.entityName,
           entityId: item.clientEntityId,
           payload: item.payload,
-        });
+        }, { suppressAuthRedirect: true });
         syncRecordId = queued.id;
         await updateOfflineOperation(item.localId, { backendSyncId: syncRecordId });
       } catch (err) {
@@ -65,14 +71,11 @@ export function OfflineProvider({ children }) {
           return { ok: false, abortedAuth: true, error: err };
         }
         if (err.status === 409) {
-          await updateOfflineOperation(item.localId, {
-            syncStatus: 'SYNCED',
-            syncedAt: new Date().toISOString(),
-            lastError: null,
-          });
-          return { ok: true, deduplicated: true };
+          // Record already queued on server; still execute domain API if not yet completed locally.
+          deduplicated = true;
+        } else {
+          throw err;
         }
-        throw err;
       }
     }
 
@@ -82,6 +85,7 @@ export function OfflineProvider({ children }) {
         result = await apiRequest(item.endpoint, {
           method: item.method,
           body: item.payload,
+          suppressAuthRedirect: true,
         });
         await updateOfflineOperation(item.localId, { apiCompleted: true });
       }
@@ -91,21 +95,26 @@ export function OfflineProvider({ children }) {
         lastError: null,
       });
       if (syncRecordId) {
-        await syncApi.updateStatus(syncRecordId, { status: 'SYNCED', errorMessage: null }).catch(() => null);
+        await syncApi.updateStatus(
+          syncRecordId,
+          { status: 'SYNCED', errorMessage: null },
+          { suppressAuthRedirect: true },
+        ).catch(() => null);
       }
-      return { ok: true, result };
+      return { ok: true, result, deduplicated };
     } catch (err) {
       if (err.status === 401) {
         return { ok: false, abortedAuth: true, error: err };
       }
       if (syncRecordId && !err.isNetworkError) {
-        await syncApi.updateStatus(syncRecordId, {
-          status: 'FAILED',
-          errorMessage: err.message,
-        }).catch(() => null);
+        await syncApi.updateStatus(
+          syncRecordId,
+          { status: 'FAILED', errorMessage: err.message },
+          { suppressAuthRedirect: true },
+        ).catch(() => null);
       }
       await updateOfflineOperation(item.localId, {
-        syncStatus: 'FAILED',
+        syncStatus: err.isNetworkError ? 'PENDING' : 'FAILED',
         retryCount: (item.retryCount || 0) + 1,
         lastError: err.message,
       });
@@ -128,7 +137,7 @@ export function OfflineProvider({ children }) {
     let abortedAuth = false;
 
     try {
-      const all = await listOfflineOperations();
+      const all = await listOfflineOperations(currentUserId);
       const pending = [...all]
         .filter((item) => item.syncStatus === 'PENDING' || item.syncStatus === 'FAILED')
         .sort((a, b) => (a.createdAt || '').localeCompare(b.createdAt || ''));
@@ -143,6 +152,9 @@ export function OfflineProvider({ children }) {
           if (outcome.ok) {
             synced += 1;
           } else {
+            if (outcome.error?.isNetworkError) {
+              autoSyncBlockedRef.current = true;
+            }
             failed += 1;
           }
         } catch (err) {
@@ -150,9 +162,12 @@ export function OfflineProvider({ children }) {
             abortedAuth = true;
             break;
           }
+          if (err.isNetworkError) {
+            autoSyncBlockedRef.current = true;
+          }
           failed += 1;
           await updateOfflineOperation(item.localId, {
-            syncStatus: 'FAILED',
+            syncStatus: err.isNetworkError ? 'PENDING' : 'FAILED',
             retryCount: (item.retryCount || 0) + 1,
             lastError: err.message,
           });
@@ -163,6 +178,7 @@ export function OfflineProvider({ children }) {
         toast.warning('Session expired during sync. Remaining records stay PENDING — sign in again to resume.');
       } else {
         if (synced > 0) {
+          autoSyncBlockedRef.current = false;
           toast.success(`Synchronized ${synced} offline record(s).`);
         }
         if (failed > 0) {
@@ -174,10 +190,10 @@ export function OfflineProvider({ children }) {
       setSyncing(false);
     }
     return { synced, failed, abortedAuth };
-  }, [hasAnyRole, isAuthenticated, isOnline, refreshQueue, syncSingleRecord, toast]);
+  }, [currentUserId, hasAnyRole, isAuthenticated, isOnline, refreshQueue, syncSingleRecord, toast]);
 
   useEffect(() => {
-    if (isOnline && isAuthenticated && hasAnyRole('DA', 'SUPER_ADMIN')) {
+    if (isOnline && isAuthenticated && !autoSyncBlockedRef.current && hasAnyRole('DA', 'SUPER_ADMIN')) {
       const hasPending = operations.some((op) => op.syncStatus === 'PENDING');
       if (hasPending) {
         const timer = setTimeout(() => {
@@ -201,11 +217,13 @@ export function OfflineProvider({ children }) {
     if (isOnline) {
       try {
         const data = await apiRequest(endpoint, { method, body: payload });
+        autoSyncBlockedRef.current = false;
         return { queuedOffline: false, data };
       } catch (err) {
         if (!allowOffline || !err.isNetworkError) {
           throw err;
         }
+        autoSyncBlockedRef.current = true;
       }
     }
 
@@ -214,6 +232,7 @@ export function OfflineProvider({ children }) {
     }
 
     const record = await enqueueOfflineOperation({
+      userId: currentUserId,
       operationType,
       entityName,
       endpoint,
@@ -224,10 +243,10 @@ export function OfflineProvider({ children }) {
     await refreshQueue();
     toast.warning(t('savedOffline'));
     return { queuedOffline: true, record };
-  }, [isOnline, refreshQueue, t, toast]);
+  }, [currentUserId, isOnline, refreshQueue, t, toast]);
 
   const retryOne = useCallback(async (localId) => {
-    const all = await listOfflineOperations();
+    const all = await listOfflineOperations(currentUserId);
     const target = all.find((x) => x.localId === localId);
     if (!target) return;
     setSyncing(true);
@@ -242,7 +261,7 @@ export function OfflineProvider({ children }) {
     } finally {
       setSyncing(false);
     }
-  }, [refreshQueue, syncSingleRecord, toast]);
+  }, [currentUserId, refreshQueue, syncSingleRecord, toast]);
 
   const deleteLocalRecord = useCallback(async (localId) => {
     await removeOfflineOperation(localId);

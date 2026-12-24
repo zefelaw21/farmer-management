@@ -48,6 +48,7 @@ export function BanksPage() {
 
   const [banksTick, setBanksTick] = useState(0);
   const [detailsTick, setDetailsTick] = useState(0);
+  const [detailsLoading, setDetailsLoading] = useState(false);
   const loadBanks = useCallback(() => setBanksTick((n) => n + 1), []);
   const loadBankDetails = useCallback(() => setDetailsTick((n) => n + 1), []);
 
@@ -76,10 +77,6 @@ export function BanksPage() {
         if (!active) return;
         setBanks(list);
         setSelectedBankId((prev) => prev || (list[0]?.id ?? ''));
-        if (canManageBank) {
-          const candidates = await bankApi.listAvailableCandidates().catch(() => []);
-          if (active) setCandidateUsers(candidates);
-        }
         if (isSuperAdmin) {
           const usersList = await usersApi.list().catch(() => []);
           if (active) {
@@ -97,26 +94,32 @@ export function BanksPage() {
       }
     });
     return () => { active = false; };
-  }, [canManageBank, isSuperAdmin, banksTick, detailsTick]);
+  }, [isSuperAdmin, banksTick]);
 
   useEffect(() => {
     if (!selectedBankId) return undefined;
     let active = true;
     Promise.resolve().then(async () => {
+      if (!active) return;
+      setDetailsLoading(true);
       try {
-        const [br, off] = await Promise.all([
+        const [br, off, candidates] = await Promise.all([
           bankApi.listBranches(selectedBankId),
           bankApi.listOfficers(selectedBankId),
+          canManageBank ? bankApi.listAvailableCandidates().catch(() => []) : Promise.resolve([]),
         ]);
         if (!active) return;
         setBranches(br);
         setOfficers(off);
+        if (canManageBank) setCandidateUsers(candidates);
       } catch (err) {
         if (active) setError(err);
+      } finally {
+        if (active) setDetailsLoading(false);
       }
     });
     return () => { active = false; };
-  }, [selectedBankId, detailsTick]);
+  }, [selectedBankId, detailsTick, canManageBank]);
 
   const handleCreateBank = async (e) => {
     e.preventDefault();
@@ -479,7 +482,12 @@ export function BanksPage() {
                     className="btn btn-primary btn-sm modal-plus-btn"
                     title="Add Branch"
                     aria-label="Add Branch"
-                    onClick={() => setBranchModal(true)}
+                    onClick={() => {
+                      setModalError(null);
+                      setEditingBranch(null);
+                      setBranchForm({ branchName: '', branchCode: '', address: '', phoneNumber: '' });
+                      setBranchModal(true);
+                    }}
                   >
                     +
                   </button>
@@ -487,7 +495,7 @@ export function BanksPage() {
               </div>
             </div>
             <DataTable
-              loading={loading}
+              loading={loading || detailsLoading}
               rows={filteredBranches}
               columns={[
                 { key: 'branchName', label: 'Branch Name' },
@@ -656,6 +664,7 @@ export function BanksPage() {
                       title={isSuperAdmin ? 'Assign Super Officer' : 'Assign Sub-Officer'}
                       aria-label={isSuperAdmin ? 'Assign Super Officer' : 'Assign Sub-Officer'}
                       onClick={() => {
+                        setModalError(null);
                         setOfficerForm({ userId: '', branchId: '' });
                         setOfficerModal(true);
                       }}
@@ -842,7 +851,17 @@ export function BanksPage() {
         }}
         footer={(
           <>
-            <button type="button" className="btn btn-secondary" onClick={() => setBankModal(false)}>{t('cancel')}</button>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => {
+                setModalError(null);
+                setEditingBank(null);
+                setBankModal(false);
+              }}
+            >
+              {t('cancel')}
+            </button>
             <button type="submit" form="bank-form" className="btn btn-primary">{editingBank ? t('update') : t('save')}</button>
           </>
         )}
@@ -874,7 +893,17 @@ export function BanksPage() {
         }}
         footer={(
           <>
-            <button type="button" className="btn btn-secondary" onClick={() => setBranchModal(false)}>{t('cancel')}</button>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => {
+                setModalError(null);
+                setEditingBranch(null);
+                setBranchModal(false);
+              }}
+            >
+              {t('cancel')}
+            </button>
             <button type="submit" form="branch-form" className="btn btn-primary">{editingBranch ? t('update') : t('save')}</button>
           </>
         )}
@@ -905,7 +934,16 @@ export function BanksPage() {
         }}
         footer={(
           <>
-            <button type="button" className="btn btn-secondary" onClick={() => setOfficerModal(false)}>{t('cancel')}</button>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => {
+                setModalError(null);
+                setOfficerModal(false);
+              }}
+            >
+              {t('cancel')}
+            </button>
             <button
               type="submit"
               form="officer-form"

@@ -1,6 +1,7 @@
 package com.farmermanagement.marketprice.dto;
 
 import com.farmermanagement.marketprice.entity.PriceSuggestionStatus;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -18,7 +19,7 @@ public final class MarketDtos {
             @NotBlank @Size(max = 120) String itemName,
             @Size(max = 80) String category,
             @NotBlank @Size(max = 30) String unit,
-            @NotNull BigDecimal price,
+            @NotNull @DecimalMin("0.01") BigDecimal price,
             @Size(max = 10) String currency,
             UUID regionId,
             UUID woredaId
@@ -26,7 +27,7 @@ public final class MarketDtos {
     }
 
     public record UpdateMarketPriceRequest(
-            @NotNull BigDecimal newPrice,
+            @NotNull @DecimalMin("0.01") BigDecimal newPrice,
             String reason
     ) {
     }
@@ -60,7 +61,7 @@ public final class MarketDtos {
             @NotBlank @Size(max = 120) String itemName,
             @Size(max = 80) String category,
             @NotBlank @Size(max = 30) String unit,
-            @NotNull BigDecimal suggestedPrice,
+            @NotNull @DecimalMin("0.01") BigDecimal suggestedPrice,
             UUID kebeleId
     ) {
     }
