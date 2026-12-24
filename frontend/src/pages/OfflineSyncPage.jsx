@@ -26,6 +26,7 @@ export function OfflineSyncPage() {
   const [localStatusFilter, setLocalStatusFilter] = useState('');
   const [serverQuery, setServerQuery] = useState('');
   const [serverStatusFilter, setServerStatusFilter] = useState('');
+  const [mobileSection, setMobileSection] = useState('local');
 
   const isSuperAdmin = hasRole('SUPER_ADMIN');
 
@@ -95,7 +96,28 @@ export function OfflineSyncPage() {
         <StatCard label="Server Sync Records" value={serverRecords.length} icon={<SyncIcon />} />
       </div>
 
-      <div className="card" style={{ marginBottom: 18 }}>
+      <div className="sync-mobile-tabs" role="tablist" aria-label="Offline sync sections">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mobileSection === 'local'}
+          className={`btn btn-sm ${mobileSection === 'local' ? 'btn-primary' : 'btn-secondary'}`}
+          onClick={() => setMobileSection('local')}
+        >
+          Local IndexedDB Queue ({filteredOperations.length})
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mobileSection === 'backend'}
+          className={`btn btn-sm ${mobileSection === 'backend' ? 'btn-primary' : 'btn-secondary'}`}
+          onClick={() => setMobileSection('backend')}
+        >
+          Backend Sync Records ({filteredServerRecords.length})
+        </button>
+      </div>
+
+      <div className={`card sync-pane ${mobileSection !== 'local' ? 'is-hidden-mobile' : ''}`} style={{ marginBottom: 18 }}>
         <div className="card-header" style={{ flexWrap: 'wrap', gap: 10 }}>
           <h3 className="card-title">Local IndexedDB Queue ({filteredOperations.length})</h3>
           <FilterBar
@@ -166,7 +188,7 @@ export function OfflineSyncPage() {
         />
       </div>
 
-      <div className="card sync-server-card">
+      <div className={`card sync-server-card sync-pane ${mobileSection !== 'backend' ? 'is-hidden-mobile' : ''}`}>
         <div className="card-header" style={{ flexWrap: 'wrap', gap: 10 }}>
           <h3 className="card-title">Backend Sync Records ({filteredServerRecords.length})</h3>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>

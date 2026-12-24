@@ -483,7 +483,8 @@ a {
 }
 
 .notif-mobile-tabs,
-.audit-mobile-tabs {
+.audit-mobile-tabs,
+.sync-mobile-tabs {
   display: none;
 }
 
@@ -1794,16 +1795,9 @@ a {
   .notif-publish-label {
     display: none;
   }
-  .notif-filter-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
-  max-width: 100%;
-}
-
-.notif-mobile-tabs,
-  .audit-mobile-tabs {
+  .notif-mobile-tabs,
+  .audit-mobile-tabs,
+  .sync-mobile-tabs {
     display: flex;
     gap: 6px;
     margin-bottom: 10px;
@@ -1811,11 +1805,13 @@ a {
     -webkit-overflow-scrolling: touch;
   }
   .notif-mobile-tabs .btn,
-  .audit-mobile-tabs .btn {
+  .audit-mobile-tabs .btn,
+  .sync-mobile-tabs .btn {
     flex: 0 0 auto;
   }
   .notif-pane.is-hidden-mobile,
-  .audit-pane.is-hidden-mobile {
+  .audit-pane.is-hidden-mobile,
+  .sync-pane.is-hidden-mobile {
     display: none;
   }
   .market-header-actions {
