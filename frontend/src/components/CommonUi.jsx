@@ -95,9 +95,10 @@ export function ErrorAlert({ error, onDismiss }) {
   if (!error) return null;
   const message = typeof error === 'string' ? error : error.message;
   const validationErrors = typeof error === 'object' ? error.validationErrors : null;
+  const isNetworkError = Boolean(typeof error === 'object' && error.isNetworkError);
 
   return (
-    <div className="alert alert-error" role="alert">
+    <div className={`alert alert-error ${isNetworkError ? 'alert-network-compact' : ''}`.trim()} role="alert">
       <div>
         <strong>{message}</strong>
         {validationErrors && Object.keys(validationErrors).length > 0 && (
@@ -136,10 +137,11 @@ export function FilterBar({
   selects = [],
   onClear,
   hasActiveFilter = false,
+  className = '',
 }) {
   const { t } = useLanguage();
   return (
-    <div className="filter-bar">
+    <div className={`filter-bar ${className}`.trim()}>
       {onSearchChange && (
         <input
           type="search"
@@ -162,6 +164,7 @@ export function FilterBar({
             placeholder={emptyOpt?.label || 'All'}
             searchPlaceholder={t('search')}
             options={items}
+            searchable={sel.searchable !== false}
           />
         );
       })}

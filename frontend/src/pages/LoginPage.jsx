@@ -4,6 +4,7 @@ import { useNavigate } from '../routerUtils';
 import { useAuth, useLanguage, useToast } from '../hooks/useApp';
 import { AuthHeroShowcase } from '../components/AuthHeroShowcase';
 import { ErrorAlert, FormField } from '../components/CommonUi';
+import { EyeIcon, EyeOffIcon } from '../components/Icons';
 
 export function LoginPage() {
   const { isAuthenticated, login } = useAuth();
@@ -13,6 +14,7 @@ export function LoginPage() {
 
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
 
@@ -68,14 +70,25 @@ export function LoginPage() {
             </FormField>
 
             <FormField label={t('password')} error={error?.validationErrors?.password}>
-              <input
-                className="form-input"
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                autoComplete="current-password"
-              />
+              <div className="password-input-wrap">
+                <input
+                  className="form-input"
+                  type={showPassword ? 'text' : 'password'}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                  autoComplete="current-password"
+                />
+                <button
+                  type="button"
+                  className="password-toggle-btn"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  title={showPassword ? 'Hide password' : 'Show password'}
+                >
+                  {showPassword ? <EyeOffIcon size={17} /> : <EyeIcon size={17} />}
+                </button>
+              </div>
             </FormField>
 
             <button type="submit" className="btn btn-primary" disabled={submitting} style={{ marginTop: 6 }}>

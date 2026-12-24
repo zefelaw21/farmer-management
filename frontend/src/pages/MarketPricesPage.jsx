@@ -263,6 +263,7 @@ export function MarketPricesPage() {
   return (
     <div>
       <PageHeader
+        className="mobile-actions-right"
         title={t('marketPrices')}
         subtitle="Official regional/woreda market prices, price change history, and DA price suggestions."
         actions={(
@@ -322,6 +323,7 @@ export function MarketPricesPage() {
                 ariaLabel: 'Category filter',
                 value: categoryFilter,
                 onChange: setCategoryFilter,
+                searchable: false,
                 options: [
                   { value: '', label: 'All Categories' },
                   ...categories.map((c) => ({ value: c, label: c })),
@@ -413,6 +415,7 @@ export function MarketPricesPage() {
               <FormField label="Category">
                 <SearchableSelect
                   allowEmpty={false}
+                  searchable={false}
                   value={priceForm.category}
                   onChange={(val) => {
                     setPriceForm({ ...priceForm, category: val });
@@ -596,6 +599,7 @@ export function MarketPricesPage() {
           <FormField label="Category">
             <SearchableSelect
               allowEmpty={false}
+              searchable={false}
               value={suggestForm.category}
               onChange={(val) => {
                 setSuggestForm({ ...suggestForm, category: val });

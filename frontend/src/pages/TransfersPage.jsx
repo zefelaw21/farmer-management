@@ -195,6 +195,7 @@ export function TransfersPage() {
                   ariaLabel: 'Transfer status filter',
                   value: transferStatusFilter,
                   onChange: setTransferStatusFilter,
+                  searchable: false,
                   options: [
                     { value: '', label: t('allStatuses') },
                     { value: 'PENDING', label: 'PENDING' },

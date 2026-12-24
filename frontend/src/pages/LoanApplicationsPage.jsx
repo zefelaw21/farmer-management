@@ -4,6 +4,7 @@ import { bankApi, collateralApi, farmersApi, loanApi, repaymentApi } from '../se
 import { useAuth, useLanguage, useToast } from '../hooks/useApp';
 import { ErrorAlert, FilterBar, FormField, LoadingState, PageHeader, StatusBadge } from '../components/CommonUi';
 import { DataTable } from '../components/DataTable';
+import { SearchIcon } from '../components/Icons';
 import { ImageThumb } from '../components/ImageField';
 import { ConfirmDialog, Modal } from '../components/Modal';
 import { PropertyCollateralSelector } from '../components/PropertyCollateralSelector';
@@ -297,6 +298,7 @@ export function LoanApplicationsPage() {
   return (
     <div>
       <PageHeader
+        className="mobile-actions-right"
         title={t('loanApplications')}
         subtitle="Search farmer by ID, verify FREE/LOCKED collateral availability, and submit or review loan applications."
         actions={(
@@ -335,6 +337,7 @@ export function LoanApplicationsPage() {
                 ariaLabel: 'Application status filter',
                 value: statusFilter,
                 onChange: setStatusFilter,
+                searchable: false,
                 options: [
                   { value: '', label: t('allStatuses') },
                   { value: 'PENDING', label: 'PENDING' },
@@ -454,7 +457,7 @@ export function LoanApplicationsPage() {
         )}
       >
         <ErrorAlert error={modalError} onDismiss={() => setModalError(null)} />
-        <form onSubmit={handleSearchFarmer} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+        <form onSubmit={handleSearchFarmer} style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
           <div style={{ flex: '1 1 240px', minWidth: 0 }}>
             <SearchableSelect
               required
@@ -474,8 +477,14 @@ export function LoanApplicationsPage() {
               options={farmerOptions}
             />
           </div>
-          <button type="submit" className="btn btn-primary btn-sm" disabled={!searchCode || searchingFarmer}>
-            {searchingFarmer ? t('loading') : t('search')}
+          <button
+            type="submit"
+            className="btn search-icon-btn"
+            disabled={!searchCode || searchingFarmer}
+            aria-label={t('search')}
+            title={t('search')}
+          >
+            {searchingFarmer ? <span className="spinner search-btn-spinner" /> : <SearchIcon size={17} />}
           </button>
         </form>
 

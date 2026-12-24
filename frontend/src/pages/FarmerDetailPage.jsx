@@ -554,6 +554,7 @@ export function FarmerDetailPage() {
               <FormField label={t('gender')}>
                 <SearchableSelect
                   allowEmpty={false}
+                  searchable={false}
                   value={editProfile.gender}
                   onChange={(val) => setEditProfile({ ...editProfile, gender: val })}
                   placeholder="Select Gender"
@@ -563,6 +564,7 @@ export function FarmerDetailPage() {
               <FormField label={t('maritalStatus')}>
                 <SearchableSelect
                   allowEmpty={false}
+                  searchable={false}
                   value={editProfile.maritalStatus}
                   onChange={(val) => setEditProfile({ ...editProfile, maritalStatus: val })}
                   placeholder="Select Marital Status"
@@ -1340,6 +1342,7 @@ export function FarmerDetailPage() {
           <FormField label={t('gender')}>
             <SearchableSelect
               allowEmpty={false}
+              searchable={false}
               value={familyForm.gender}
               onChange={(val) => setFamilyForm({ ...familyForm, gender: val })}
               placeholder="Select Gender"
@@ -1704,6 +1707,7 @@ export function FarmerDetailPage() {
           <FormField label="Asset Type">
             <SearchableSelect
               allowEmpty={false}
+              searchable={false}
               value={collateralForm.assetType}
               onChange={(val) => setCollateralForm({ ...collateralForm, assetType: val, assetId: '' })}
               placeholder="Select Asset Type"

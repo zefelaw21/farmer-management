@@ -5,6 +5,7 @@ import { loadCachedData, saveCachedData } from '../utils/offlineDb';
 import { useAuth, useLanguage, useOffline, useToast } from '../hooks/useApp';
 import { ErrorAlert, FilterBar, FormField, PageHeader, StatusBadge } from '../components/CommonUi';
 import { DataTable } from '../components/DataTable';
+import { SearchIcon } from '../components/Icons';
 import { ImageThumb, ImageUploadField } from '../components/ImageField';
 import { ConfirmDialog, Modal } from '../components/Modal';
 import { SearchableSelect } from '../components/SearchableSelect';
@@ -227,6 +228,7 @@ export function FarmersPage() {
   return (
     <div>
       <PageHeader
+        className="mobile-actions-right"
         title={t('farmers')}
         subtitle={canManage
           ? 'Register, search, and manage Kebele-scoped farmer profiles (offline capture supported for DAs).'
@@ -259,7 +261,7 @@ export function FarmersPage() {
             {canViewList ? 'Search Farmer by Name, Code, or Phone' : 'Search Farmer by Identifier Code'}
           </h3>
         </div>
-        <form onSubmit={handleLookup} style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+        <form onSubmit={handleLookup} style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
           <input
             type="search"
             className="form-input"
@@ -271,7 +273,14 @@ export function FarmersPage() {
               if (error) setError(null);
             }}
           />
-          <button type="submit" className="btn btn-primary">{t('search')}</button>
+          <button
+            type="submit"
+            className="btn search-icon-btn"
+            aria-label={t('search')}
+            title={t('search')}
+          >
+            <SearchIcon size={17} />
+          </button>
           {searchQuery && (
             <button
               type="button"
@@ -349,6 +358,7 @@ export function FarmersPage() {
                   ariaLabel: 'Gender filter',
                   value: genderFilter,
                   onChange: setGenderFilter,
+                  searchable: false,
                   options: [
                     { value: '', label: 'All Genders' },
                     { value: 'MALE', label: 'MALE' },
@@ -360,6 +370,7 @@ export function FarmersPage() {
                   ariaLabel: 'Status filter',
                   value: statusFilter,
                   onChange: setStatusFilter,
+                  searchable: false,
                   options: [
                     { value: '', label: t('allStatuses') },
                     { value: 'ACTIVE', label: t('active') },
@@ -437,6 +448,7 @@ export function FarmersPage() {
           <FormField label={t('gender')}>
             <SearchableSelect
               allowEmpty={false}
+              searchable={false}
               value={form.gender}
               onChange={(val) => setForm({ ...form, gender: val })}
               placeholder="Select Gender"
@@ -449,6 +461,7 @@ export function FarmersPage() {
           <FormField label={t('maritalStatus')}>
             <SearchableSelect
               allowEmpty={false}
+              searchable={false}
               value={form.maritalStatus}
               onChange={(val) => setForm({ ...form, maritalStatus: val })}
               placeholder="Select Marital Status"

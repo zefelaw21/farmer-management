@@ -292,6 +292,7 @@ export function BanksPage() {
   return (
     <div>
       <PageHeader
+        className="mobile-actions-right"
         title={t('banks')}
         subtitle="Manage registered banks, branches, and bank officer profiles."
         actions={(
@@ -348,6 +349,7 @@ export function BanksPage() {
                   ariaLabel: 'Bank status filter',
                   value: bankStatusFilter,
                   onChange: setBankStatusFilter,
+                  searchable: false,
                   options: [
                     { value: '', label: t('allStatuses') },
                     { value: 'ACTIVE', label: t('active') },

@@ -207,6 +207,7 @@ export function UsersPage() {
   return (
     <div>
       <PageHeader
+        className="mobile-actions-right"
         title={t('users')}
         subtitle="Manage platform users, role assignments, account status, and profile updates."
         actions={(
@@ -244,6 +245,7 @@ export function UsersPage() {
                 ariaLabel: 'Role filter',
                 value: roleFilter,
                 onChange: setRoleFilter,
+                searchable: false,
                 options: [
                   { value: '', label: 'All Roles' },
                   ...ALL_ROLES.map((r) => ({ value: r, label: t(r) })),
@@ -254,6 +256,7 @@ export function UsersPage() {
                 ariaLabel: 'Status filter',
                 value: statusFilter,
                 onChange: setStatusFilter,
+                searchable: false,
                 options: [
                   { value: '', label: t('allStatuses') },
                   { value: 'ACTIVE', label: t('active') },

@@ -51,6 +51,7 @@ export const farmersApi = {
   get: (id) => apiRequest(`/api/farmers/${id}`),
   lookup: (farmerCode) => apiRequest(`/api/farmers/lookup${qs({ farmerCode })}`),
   readOnlyView: (farmerCode) => apiRequest(`/api/farmer-view/${encodeURIComponent(farmerCode)}`, { skipAuth: true }),
+  searchReadOnlyView: (query) => apiRequest(`/api/farmer-view/search${qs({ query })}`, { skipAuth: true }),
   update: (id, body) => apiRequest(`/api/farmers/${id}`, { method: 'PUT', body }),
   softDelete: (id) => apiRequest(`/api/farmers/${id}`, { method: 'DELETE' }),
   restore: (id) => apiRequest(`/api/farmers/${id}/restore`, { method: 'POST' }),

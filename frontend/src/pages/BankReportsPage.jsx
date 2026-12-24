@@ -399,6 +399,7 @@ export function BankReportsPage() {
                         ariaLabel: 'Branch scope filter',
                         value: branchScopeFilter,
                         onChange: setBranchScopeFilter,
+                        searchable: false,
                         options: [
                           { value: '', label: 'All Branches' },
                           ...(isSuperOfficer ? [

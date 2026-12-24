@@ -344,6 +344,7 @@ export function AuditReportsPage() {
   return (
     <div>
       <PageHeader
+        className="mobile-actions-right"
         title={t('auditReports')}
         subtitle="System-wide audit logs, database backup records, and summary metrics."
         actions={(
@@ -364,7 +365,7 @@ export function AuditReportsPage() {
         </div>
       )}
 
-      <div className="card" style={{ marginBottom: 18 }}>
+      <div className="card audit-export-card" style={{ marginBottom: 18 }}>
         <div className="card-header" style={{ flexWrap: 'wrap', gap: 12 }}>
           <div>
             <h3 className="card-title">{t('exportCenter')}</h3>
@@ -372,15 +373,22 @@ export function AuditReportsPage() {
               Export filtered audit logs and backup records in PDF, DOC, Excel, or CSV by time range.
             </div>
           </div>
-          <div className="filter-bar">
+          <div className="filter-bar audit-export-filters">
+            <input
+              type="search"
+              className="form-input filter-search"
+              placeholder="Filter backups or logs..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
             <SearchableSelect
               className="filter-select"
               allowEmpty={false}
+              searchable={false}
               ariaLabel="Export scope"
               value={exportScope}
               onChange={setExportScope}
               placeholder={t('exportAll')}
-              searchPlaceholder="Search scope..."
               options={[
                 { value: 'all', label: t('exportAll') },
                 { value: 'backups', label: `Backup Records (${filteredBackups.length})` },
@@ -389,11 +397,11 @@ export function AuditReportsPage() {
             />
             <SearchableSelect
               className="filter-select"
+              searchable={false}
               ariaLabel="Role filter"
               value={roleFilter}
               onChange={handleRoleFilterChange}
               placeholder="All Roles"
-              searchPlaceholder="Search role..."
               options={ROLE_OPTIONS.map((role) => ({ value: role, label: t(role), searchText: role }))}
             />
             <SearchableSelect
@@ -408,13 +416,6 @@ export function AuditReportsPage() {
                 label: `${u.fullName} (@${u.username})`,
                 searchText: `${u.fullName} ${u.username}`,
               }))}
-            />
-            <input
-              type="search"
-              className="form-input filter-search"
-              placeholder="Filter backups or logs..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
             />
             {(searchQuery || roleFilter || actorUserId) && (
               <button
@@ -431,7 +432,7 @@ export function AuditReportsPage() {
             )}
           </div>
         </div>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+        <div className="audit-export-btn-wrap" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
           <button type="button" className="btn btn-sm btn-primary" onClick={openExportDialog}>
             <DownloadIcon /> Export
           </button>
@@ -551,6 +552,7 @@ export function AuditReportsPage() {
             <FormField label="Report Scope">
               <SearchableSelect
                 allowEmpty={false}
+                searchable={false}
                 value={exportScope}
                 onChange={setExportScope}
                 placeholder={t('exportAll')}
@@ -564,6 +566,7 @@ export function AuditReportsPage() {
             <FormField label="Export Format">
               <SearchableSelect
                 allowEmpty={false}
+                searchable={false}
                 value={exportFormat}
                 onChange={setExportFormat}
                 placeholder="Select Format"
@@ -577,10 +580,10 @@ export function AuditReportsPage() {
             </FormField>
             <FormField label="Actor Role">
               <SearchableSelect
+                searchable={false}
                 value={roleFilter}
                 onChange={handleRoleFilterChange}
                 placeholder="All Roles"
-                searchPlaceholder="Search role..."
                 options={ROLE_OPTIONS.map((role) => ({ value: role, label: t(role), searchText: role }))}
               />
             </FormField>
@@ -670,6 +673,7 @@ export function AuditReportsPage() {
           <FormField label="Status">
             <SearchableSelect
               allowEmpty={false}
+              searchable={false}
               value={backupForm.status}
               onChange={(val) => setBackupForm({ ...backupForm, status: val })}
               placeholder="Select Status"

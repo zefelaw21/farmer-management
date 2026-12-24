@@ -388,6 +388,7 @@ export function LocationsPage() {
                 ariaLabel: 'Assignment status filter',
                 value: assignStatusFilter,
                 onChange: setAssignStatusFilter,
+                searchable: false,
                 options: [
                   { value: '', label: t('allStatuses') },
                   { value: 'ACTIVE', label: 'Current' },

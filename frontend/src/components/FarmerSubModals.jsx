@@ -318,6 +318,7 @@ export function RemoveWithReasonModal({ target, onClose, onConfirm }) {
         <FormField label="What Happened?">
           <SearchableSelect
             allowEmpty={false}
+            searchable={false}
             value={eventType}
             onChange={setEventType}
             placeholder="Select Reason Type"

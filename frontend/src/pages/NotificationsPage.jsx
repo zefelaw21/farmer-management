@@ -183,7 +183,7 @@ export function NotificationsPage() {
         <div className={`card notif-pane ${mobileTab !== 'notifications' ? 'is-hidden-mobile' : ''}`}>
           <div className="card-header" style={{ flexWrap: 'wrap', gap: 8 }}>
             <h3 className="card-title">My Notifications ({filteredNotifications.length})</h3>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', maxWidth: '100%' }}>
+            <div className="notif-filter-row" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', maxWidth: '100%' }}>
               <FilterBar
                 searchValue={notifQuery}
                 onSearchChange={setNotifQuery}
@@ -191,7 +191,7 @@ export function NotificationsPage() {
                 hasActiveFilter={Boolean(notifQuery)}
                 onClear={() => setNotifQuery('')}
               />
-              <label style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 12 }}>
+              <label className="notif-unread-label" style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 12 }}>
                 <input type="checkbox" checked={unreadOnly} onChange={(e) => setUnreadOnly(e.target.checked)} />
                 <span>Unread only</span>
               </label>
@@ -251,6 +251,7 @@ export function NotificationsPage() {
                   ariaLabel: 'Announcement role filter',
                   value: announceRoleFilter,
                   onChange: setAnnounceRoleFilter,
+                  searchable: false,
                   options: [
                     { value: '', label: 'All Roles' },
                     { value: 'DA', label: 'DA' },
@@ -322,10 +323,10 @@ export function NotificationsPage() {
           </FormField>
           <FormField label="Target Role (Optional)">
             <SearchableSelect
+              searchable={false}
               value={form.targetRole}
               onChange={(val) => setForm({ ...form, targetRole: val })}
               placeholder="All Roles"
-              searchPlaceholder="Search role..."
               options={['DA', 'BANK_SUPER_OFFICER', 'BANK_SUB_OFFICER', 'FARMER'].map((r) => ({
                 value: r,
                 label: t(r),

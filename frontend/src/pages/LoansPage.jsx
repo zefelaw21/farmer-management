@@ -203,6 +203,7 @@ export function LoansPage() {
   return (
     <div>
       <PageHeader
+        className="mobile-actions-right"
         title={t('loans')}
         subtitle="Create loans from approved applications, lock FREE collaterals, inspect repayment schedules, and record repayments (including cross-branch)."
         actions={isBankOfficer && (
@@ -239,6 +240,7 @@ export function LoansPage() {
                 ariaLabel: 'Loan status filter',
                 value: statusFilter,
                 onChange: setStatusFilter,
+                searchable: false,
                 options: [
                   { value: '', label: t('allStatuses') },
                   { value: 'ACTIVE', label: 'ACTIVE' },

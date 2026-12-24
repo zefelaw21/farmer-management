@@ -67,6 +67,7 @@ export function OfflineSyncPage() {
   return (
     <div>
       <PageHeader
+        className="mobile-actions-right"
         title={t('offlineSync')}
         subtitle="IndexedDB local offline queue persists across logout and browser restarts. Records are never discarded on failure."
         actions={(
@@ -112,6 +113,7 @@ export function OfflineSyncPage() {
                 ariaLabel: 'Local sync status filter',
                 value: localStatusFilter,
                 onChange: setLocalStatusFilter,
+                searchable: false,
                 options: [
                   { value: '', label: t('allStatuses') },
                   { value: 'PENDING', label: 'PENDING' },
@@ -164,7 +166,7 @@ export function OfflineSyncPage() {
         />
       </div>
 
-      <div className="card">
+      <div className="card sync-server-card">
         <div className="card-header" style={{ flexWrap: 'wrap', gap: 10 }}>
           <h3 className="card-title">Backend Sync Records ({filteredServerRecords.length})</h3>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
@@ -183,6 +185,7 @@ export function OfflineSyncPage() {
                   ariaLabel: 'Server sync status filter',
                   value: serverStatusFilter,
                   onChange: setServerStatusFilter,
+                  searchable: false,
                   options: [
                     { value: '', label: t('allStatuses') },
                     { value: 'PENDING', label: 'PENDING' },
@@ -192,8 +195,16 @@ export function OfflineSyncPage() {
                 },
               ]}
             />
-            <button type="button" className="btn btn-sm btn-secondary" onClick={loadServerSync} disabled={!isOnline}>
-              Refresh
+            <button
+              type="button"
+              className="btn btn-sm btn-secondary sync-refresh-btn"
+              onClick={loadServerSync}
+              disabled={!isOnline}
+              aria-label="Refresh"
+              title="Refresh"
+            >
+              <SyncIcon size={14} />
+              <span className="sync-refresh-label">Refresh</span>
             </button>
           </div>
         </div>

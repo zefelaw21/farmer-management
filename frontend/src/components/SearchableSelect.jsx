@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLanguage } from '../hooks/useApp';
+import { SearchIcon } from './Icons';
 
 export function SearchableSelect({
   id,
@@ -13,6 +14,7 @@ export function SearchableSelect({
   required = false,
   disabled = false,
   allowEmpty = true,
+  searchable = true,
 }) {
   const { t } = useLanguage();
   const rootRef = useRef(null);
@@ -28,12 +30,13 @@ export function SearchableSelect({
     const rect = triggerRef.current.getBoundingClientRect();
     const viewportW = window.innerWidth;
     const viewportH = window.innerHeight;
-    const width = Math.min(Math.max(rect.width, 240), viewportW - 20);
+    const width = Math.min(Math.max(rect.width, searchable ? 240 : 170), viewportW - 20);
     const left = Math.min(Math.max(10, rect.left), Math.max(10, viewportW - width - 10));
     const spaceBelow = viewportH - rect.bottom - 12;
     const spaceAbove = rect.top - 12;
     const openUpward = spaceBelow < 210 && spaceAbove > spaceBelow;
-    const maxListHeight = Math.max(120, Math.min(240, (openUpward ? spaceAbove : spaceBelow) - 54));
+    const headerOffset = searchable ? 54 : 12;
+    const maxListHeight = Math.max(120, Math.min(240, (openUpward ? spaceAbove : spaceBelow) - headerOffset));
 
     setMenuStyle(
       openUpward
@@ -52,7 +55,7 @@ export function SearchableSelect({
           maxListHeight,
         },
     );
-  }, []);
+  }, [searchable]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -77,7 +80,7 @@ export function SearchableSelect({
       window.removeEventListener('resize', handleReposition);
       window.removeEventListener('scroll', handleReposition, true);
     };
-  }, [open, updateMenuPosition]);
+  }, [open, updateMenuPosition, searchable]);
 
   const normalizedOptions = useMemo(
     () => options.map((opt) => (
@@ -96,13 +99,14 @@ export function SearchableSelect({
   );
 
   const filteredOptions = useMemo(() => {
+    if (!searchable) return normalizedOptions;
     const q = query.trim().toLowerCase();
     if (!q) return normalizedOptions;
     return normalizedOptions.filter((opt) => {
       const hay = `${opt.label || ''} ${opt.searchText || ''}`.toLowerCase();
       return hay.includes(q);
     });
-  }, [normalizedOptions, query]);
+  }, [normalizedOptions, query, searchable]);
 
   const toggleOpen = () => {
     if (disabled) return;
@@ -112,7 +116,9 @@ export function SearchableSelect({
         setQuery('');
         window.setTimeout(() => {
           updateMenuPosition();
-          inputRef.current?.focus();
+          if (searchable) {
+            inputRef.current?.focus();
+          }
         }, 0);
       }
       return next;
@@ -152,6 +158,9 @@ export function SearchableSelect({
         <span className="searchable-select-value">
           {selectedOption ? selectedOption.label : placeholder}
         </span>
+        <svg className="searchable-select-caret" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <polyline points="6 9 12 15 18 9" />
+        </svg>
       </button>
 
       {open && (
@@ -166,27 +175,31 @@ export function SearchableSelect({
             width: menuStyle.width,
           }}
         >
-          <div className="searchable-select-search">
-            <input
-              ref={inputRef}
-              type="search"
-              className="form-input"
-              placeholder={searchPlaceholder}
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              onClick={(e) => e.stopPropagation()}
-            />
-            <button
-              type="button"
-              className="btn btn-sm btn-primary"
-              onClick={(e) => {
-                e.stopPropagation();
-                inputRef.current?.focus();
-              }}
-            >
-              {t('search')}
-            </button>
-          </div>
+          {searchable && (
+            <div className="searchable-select-search">
+              <input
+                ref={inputRef}
+                type="search"
+                className="form-input"
+                placeholder={searchPlaceholder}
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                onClick={(e) => e.stopPropagation()}
+              />
+              <button
+                type="button"
+                className="btn search-icon-btn"
+                aria-label={t('search')}
+                title={t('search')}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  inputRef.current?.focus();
+                }}
+              >
+                <SearchIcon size={16} />
+              </button>
+            </div>
+          )}
           <div
             className="searchable-select-list"
             style={menuStyle.maxListHeight ? { maxHeight: menuStyle.maxListHeight } : undefined}

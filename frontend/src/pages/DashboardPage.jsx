@@ -170,7 +170,7 @@ export function DashboardPage() {
             <div className={`card dash-pane ${activePanel !== 'notifications' ? 'is-hidden-mobile' : ''}`}>
               <div className="card-header" style={{ flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
                 <h3 className="card-title">{t('notifications')} ({filteredNotifications.length})</h3>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <div className="dash-notif-controls" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                   <FilterBar
                     searchValue={notifQuery}
                     onSearchChange={setNotifQuery}
