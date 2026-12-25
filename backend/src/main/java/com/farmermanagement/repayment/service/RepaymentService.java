@@ -64,7 +64,8 @@ public class RepaymentService {
     @Transactional
     public RepaymentResponse recordRepayment(RecordRepaymentRequest req) {
         BankOfficerProfile officer = bankScopeService.requireCurrentOfficer();
-        Loan loan = loanService.requireLoan(req.loanId());
+        Loan loan = loanRepository.findByIdForUpdate(req.loanId())
+                .orElseGet(() -> loanService.requireLoan(req.loanId()));
         bankScopeService.assertCanAccessBank(loan.getBank().getId());
 
         if (loan.getStatus() == LoanStatus.PAID

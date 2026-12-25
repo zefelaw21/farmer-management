@@ -296,7 +296,8 @@ public class LoanService {
         for (LoanCollateralLockRequest item : items) {
             CollateralAsset asset;
             if (item.collateralAssetId() != null) {
-                asset = collateralAssetRepository.findById(item.collateralAssetId())
+                asset = collateralAssetRepository.findByIdForUpdate(item.collateralAssetId())
+                        .or(() -> collateralAssetRepository.findById(item.collateralAssetId()))
                         .orElseThrow(() -> new ResourceNotFoundException("Collateral asset not found: " + item.collateralAssetId()));
             } else if (item.assetType() != null && item.sourceAssetId() != null) {
                 asset = collateralService.ensureRegisteredForLoan(
