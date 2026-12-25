@@ -43,14 +43,15 @@ export function LoginPage() {
 
       <div className="auth-panel">
         <div className="auth-card">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
-            <div>
-              <h2 style={{ margin: 0, fontSize: 22 }}>{t('loginTitle')}</h2>
-              <p style={{ margin: '4px 0 0', fontSize: 13, color: 'var(--text-secondary)' }}>
-                {t('appName')}
-              </p>
+          <div className="auth-card-header">
+            <div className="auth-mobile-brand" aria-hidden="true">
+              <div className="brand-mark auth-mobile-brand-mark">AF</div>
             </div>
-            <button type="button" className="pill-btn" onClick={toggleLang}>
+            <div className="auth-card-title-group">
+              <h2 className="auth-card-title">{t('loginTitle')}</h2>
+              <p className="auth-card-subtitle">{t('appName')}</p>
+            </div>
+            <button type="button" className="pill-btn auth-lang-btn" onClick={toggleLang}>
               {lang === 'en' ? '🇪🇹 አማርኛ' : '🇬🇧 EN'}
             </button>
           </div>

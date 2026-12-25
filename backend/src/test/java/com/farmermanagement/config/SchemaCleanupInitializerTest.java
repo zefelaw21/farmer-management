@@ -19,10 +19,12 @@ class SchemaCleanupInitializerTest {
     private SchemaCleanupInitializer initializer;
 
     @Test
-    void run_dropsLegacyVersionColumnsIfPresent() {
+    void run_dropsLegacyVersionColumnsAndRefreshesCheckConstraints() {
         initializer.run();
 
         verify(jdbcTemplate).execute("ALTER TABLE IF EXISTS collateral_assets DROP COLUMN IF EXISTS version");
         verify(jdbcTemplate).execute("ALTER TABLE IF EXISTS loans DROP COLUMN IF EXISTS version");
+        verify(jdbcTemplate).execute("ALTER TABLE IF EXISTS collateral_assets DROP CONSTRAINT IF EXISTS collateral_assets_asset_type_check");
+        verify(jdbcTemplate).execute("ALTER TABLE IF EXISTS collateral_assets ADD CONSTRAINT collateral_assets_asset_type_check CHECK (asset_type IN ('LAND', 'LIVESTOCK', 'BEEHIVE', 'HOUSE', 'OTHER'))");
     }
 }

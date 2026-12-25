@@ -1637,6 +1637,29 @@ a {
   box-shadow: var(--shadow-md);
 }
 
+.auth-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+  gap: 10px;
+}
+
+.auth-mobile-brand {
+  display: none;
+}
+
+.auth-card-title {
+  margin: 0;
+  font-size: 22px;
+}
+
+.auth-card-subtitle {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
 .sidebar-overlay {
   display: none;
 }
@@ -1680,6 +1703,52 @@ a {
   }
   .auth-hero {
     display: none;
+  }
+  .auth-panel {
+    padding: 18px;
+  }
+  .auth-card {
+    padding: 22px 20px;
+  }
+  .auth-card-header {
+    position: relative;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    margin-bottom: 16px;
+    gap: 4px;
+  }
+  .auth-mobile-brand {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 2px;
+  }
+  .auth-mobile-brand-mark {
+    width: 40px;
+    height: 40px;
+    font-size: 15px;
+    font-weight: 800;
+    border-radius: 12px;
+    box-shadow: 0 4px 12px rgba(15, 104, 70, 0.22);
+  }
+  .auth-card-title {
+    display: none;
+  }
+  .auth-card-subtitle {
+    margin: 0;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .auth-lang-btn {
+    position: absolute;
+    top: 0;
+    right: 0;
+    padding: 3px 8px;
+    font-size: 10.5px;
+    gap: 4px;
+    line-height: 1.2;
+    white-space: nowrap;
   }
 }
 

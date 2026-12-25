@@ -21,5 +21,7 @@ public class SchemaCleanupInitializer implements CommandLineRunner {
     public void run(String... args) {
         jdbcTemplate.execute("ALTER TABLE IF EXISTS collateral_assets DROP COLUMN IF EXISTS version");
         jdbcTemplate.execute("ALTER TABLE IF EXISTS loans DROP COLUMN IF EXISTS version");
+        jdbcTemplate.execute("ALTER TABLE IF EXISTS collateral_assets DROP CONSTRAINT IF EXISTS collateral_assets_asset_type_check");
+        jdbcTemplate.execute("ALTER TABLE IF EXISTS collateral_assets ADD CONSTRAINT collateral_assets_asset_type_check CHECK (asset_type IN ('LAND', 'LIVESTOCK', 'BEEHIVE', 'HOUSE', 'OTHER'))");
     }
 }
