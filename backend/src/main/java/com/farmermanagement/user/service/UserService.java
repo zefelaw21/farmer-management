@@ -13,6 +13,9 @@ import com.farmermanagement.common.exception.ConflictException;
 import com.farmermanagement.common.exception.ResourceNotFoundException;
 import com.farmermanagement.auth.repository.RoleRepository;
 import com.farmermanagement.auth.repository.UserRoleRepository;
+import com.farmermanagement.bank.repository.BankOfficerProfileRepository;
+import com.farmermanagement.location.repository.DaAssignmentRepository;
+import com.farmermanagement.location.repository.KebeleRepository;
 import com.farmermanagement.security.SecurityUtils;
 import com.farmermanagement.user.entity.User;
 import com.farmermanagement.user.repository.UserRepository;
@@ -33,6 +36,9 @@ public class UserService {
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
     private final UserRoleRepository userRoleRepository;
+    private final KebeleRepository kebeleRepository;
+    private final DaAssignmentRepository daAssignmentRepository;
+    private final BankOfficerProfileRepository bankOfficerProfileRepository;
     private final PasswordEncoder passwordEncoder;
     private final AuditService auditService;
     private final SecurityUtils securityUtils;
@@ -42,8 +48,9 @@ public class UserService {
         if (request.roles().size() != 1) {
             throw new BusinessRuleException("Only one role can be assigned per user");
         }
-        if (userRepository.existsByUsername(request.username())) {
-            throw new ConflictException("Username already exists: " + request.username());
+        String username = request.username().trim();
+        if (userRepository.existsByUsername(username)) {
+            throw new ConflictException("Username already exists: " + username);
         }
         String phone = blankToNull(request.phoneNumber());
         if (phone != null && userRepository.existsByPhoneNumber(phone)) {
@@ -52,7 +59,7 @@ public class UserService {
 
         User user = userRepository.save(User.builder()
                 .fullName(request.fullName().trim())
-                .username(request.username().trim())
+                .username(username)
                 .password(passwordEncoder.encode(request.password()))
                 .phoneNumber(phone)
                 .email(blankToNull(request.email()))
@@ -149,6 +156,29 @@ public class UserService {
         User saved = userRepository.save(user);
 
         List<UserRole> existingRoles = userRoleRepository.findByUserId(id);
+        RoleName nextRole = request.roles().iterator().next();
+        boolean wasDa = existingRoles.stream().anyMatch(ur -> ur.getRole().getName() == RoleName.DA);
+        boolean wasBankOfficer = existingRoles.stream().anyMatch(ur ->
+                ur.getRole().getName() == RoleName.BANK_SUPER_OFFICER || ur.getRole().getName() == RoleName.BANK_SUB_OFFICER);
+
+        if (wasDa && nextRole != RoleName.DA) {
+            kebeleRepository.findByCurrentDaUserId(id).ifPresent(k -> {
+                k.setCurrentDaUser(null);
+                kebeleRepository.save(k);
+            });
+            daAssignmentRepository.findByDaUserIdAndIsCurrentTrue(id).ifPresent(a -> {
+                a.setIsCurrent(false);
+                a.setEndDate(java.time.LocalDate.now());
+                daAssignmentRepository.save(a);
+            });
+        }
+        if (wasBankOfficer && nextRole != RoleName.BANK_SUPER_OFFICER && nextRole != RoleName.BANK_SUB_OFFICER) {
+            bankOfficerProfileRepository.findByUserIdAndIsActiveTrue(id).ifPresent(profile -> {
+                profile.setIsActive(false);
+                bankOfficerProfileRepository.save(profile);
+            });
+        }
+
         if (!existingRoles.isEmpty()) {
             userRoleRepository.deleteAll(existingRoles);
             userRoleRepository.flush();

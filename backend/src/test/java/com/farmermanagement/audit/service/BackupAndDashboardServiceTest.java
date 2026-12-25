@@ -146,4 +146,35 @@ class BackupAndDashboardServiceTest {
         assertEquals(3L, res.totalActiveLoans());
         assertEquals(0, new BigDecimal("10000").compareTo(res.totalOutstandingLoanBalance()));
     }
+
+    @Test
+    void bankSubOfficerSummaryScopesMetricsToAssignedBranch() {
+        UUID userId = UUID.randomUUID();
+        UUID bankId = UUID.randomUUID();
+        UUID branchId = UUID.randomUUID();
+        Bank bank = Bank.builder().id(bankId).bankName("CBE").isActive(true).build();
+        com.farmermanagement.bank.entity.BankBranch branch = com.farmermanagement.bank.entity.BankBranch.builder()
+                .id(branchId).bank(bank).branchName("Tana").isActive(true).build();
+        BankOfficerProfile profile = BankOfficerProfile.builder()
+                .id(UUID.randomUUID())
+                .bank(bank)
+                .branch(branch)
+                .officerType(com.farmermanagement.bank.entity.BankOfficerType.SUB_OFFICER)
+                .build();
+
+        when(securityUtils.hasRole(RoleName.SUPER_ADMIN)).thenReturn(false);
+        when(securityUtils.currentUserId()).thenReturn(userId);
+        when(securityUtils.hasRole(RoleName.DA)).thenReturn(false);
+        when(officerProfileRepository.findByUserIdAndIsActiveTrue(userId)).thenReturn(Optional.of(profile));
+        when(loanRepository.findByOriginatingBranchIdOrderByCreatedAtDesc(branchId)).thenReturn(List.of(
+                Loan.builder().status(LoanStatus.ACTIVE).outstandingBalance(new BigDecimal("4500")).build(),
+                Loan.builder().status(LoanStatus.DEFAULTED).outstandingBalance(new BigDecimal("1500")).build(),
+                Loan.builder().status(LoanStatus.PAID).outstandingBalance(BigDecimal.ZERO).build()
+        ));
+
+        DashboardSummaryResponse res = service.getDashboardSummary();
+
+        assertEquals(1L, res.totalActiveLoans());
+        assertEquals(0, new BigDecimal("6000").compareTo(res.totalOutstandingLoanBalance()));
+    }
 }

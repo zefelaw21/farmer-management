@@ -95,10 +95,7 @@ public class LivestockService {
 
     @Transactional
     public LivestockResponse updateLivestock(UUID livestockId, LivestockRequest req) {
-        Livestock livestock = requireLivestock(livestockId);
-        if (Boolean.TRUE.equals(livestock.getIsRemoved())) {
-            throw new BusinessRuleException("Cannot update a removed livestock record");
-        }
+        Livestock livestock = requireActiveLivestock(livestockId);
         scopeService.assertCanManageFarmer(livestock.getFarmer());
         LivestockType type = typeRepository.findById(req.livestockTypeId())
                 .orElseThrow(() -> new ResourceNotFoundException("Livestock type not found: " + req.livestockTypeId()));
@@ -130,10 +127,7 @@ public class LivestockService {
 
     @Transactional
     public LivestockEventResponse addEvent(UUID livestockId, LivestockEventRequest req) {
-        Livestock livestock = requireLivestock(livestockId);
-        if (Boolean.TRUE.equals(livestock.getIsRemoved())) {
-            throw new BusinessRuleException("Cannot record event for a removed livestock record");
-        }
+        Livestock livestock = requireActiveLivestock(livestockId);
         scopeService.assertCanManageFarmer(livestock.getFarmer());
 
         long oldQty = livestock.getQuantity() != null ? livestock.getQuantity() : 0L;
@@ -144,7 +138,7 @@ public class LivestockService {
             historyService.archiveLinkedCollateralIfUnlocked(
                     collateralRepository.findByLivestockId(livestockId), normalized, reason, req.eventDate());
             livestock.setIsRemoved(true);
-            livestock.setRemovalReason(reason);
+            livestock.setRemovalReason(reason.length() > 500 ? reason.substring(0, 500) : reason);
             livestock.setRemovedAt(LocalDateTime.now());
         }
         livestockRepository.save(livestock);
@@ -173,7 +167,7 @@ public class LivestockService {
 
     @Transactional
     public void removeLivestock(UUID livestockId, RemoveWithReasonRequest req) {
-        Livestock livestock = requireLivestock(livestockId);
+        Livestock livestock = requireActiveLivestock(livestockId);
         scopeService.assertCanManageFarmer(livestock.getFarmer());
 
         String normalized = req.eventType() != null && !req.eventType().isBlank()
@@ -235,6 +229,9 @@ public class LivestockService {
     @Transactional(readOnly = true)
     public List<LivestockEventResponse> listEvents(UUID livestockId) {
         Livestock livestock = requireLivestock(livestockId);
+        if (livestock.getFarmer().getStatus() == com.farmermanagement.farmer.entity.FarmerStatus.DELETED) {
+            throw new ResourceNotFoundException("Farmer is deleted");
+        }
         scopeService.assertCanViewFarmer(livestock.getFarmer());
         return eventRepository.findByLivestockId(livestockId).stream()
                 .map(e -> new LivestockEventResponse(e.getId(), livestockId, e.getEventType(), e.getQuantity(),
@@ -245,7 +242,7 @@ public class LivestockService {
 
     @Transactional
     public LivestockProductResponse addProduct(UUID livestockId, LivestockProductRequest req) {
-        Livestock livestock = requireLivestock(livestockId);
+        Livestock livestock = requireActiveLivestock(livestockId);
         scopeService.assertCanManageFarmer(livestock.getFarmer());
         LivestockProduct saved = productRepository.save(LivestockProduct.builder()
                 .livestock(livestock)
@@ -260,11 +257,25 @@ public class LivestockService {
     @Transactional(readOnly = true)
     public List<LivestockProductResponse> listProducts(UUID livestockId) {
         Livestock livestock = requireLivestock(livestockId);
+        if (livestock.getFarmer().getStatus() == com.farmermanagement.farmer.entity.FarmerStatus.DELETED) {
+            throw new ResourceNotFoundException("Farmer is deleted");
+        }
         scopeService.assertCanViewFarmer(livestock.getFarmer());
         return productRepository.findByLivestockId(livestockId).stream()
                 .map(p -> new LivestockProductResponse(p.getId(), livestockId, p.getProductType(),
                         p.getQuantity(), p.getUnit(), p.getRecordedAt()))
                 .toList();
+    }
+
+    private Livestock requireActiveLivestock(UUID livestockId) {
+        Livestock livestock = requireLivestock(livestockId);
+        if (livestock.getFarmer().getStatus() == com.farmermanagement.farmer.entity.FarmerStatus.DELETED) {
+            throw new BusinessRuleException("Cannot modify livestock of a deleted farmer");
+        }
+        if (Boolean.TRUE.equals(livestock.getIsRemoved())) {
+            throw new BusinessRuleException("Livestock record has already been removed");
+        }
+        return livestock;
     }
 
     public Livestock requireLivestock(UUID livestockId) {

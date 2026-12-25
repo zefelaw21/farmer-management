@@ -65,11 +65,7 @@ public class FamilyService {
 
     @Transactional
     public FamilyMemberResponse updateMember(UUID memberId, FamilyMemberRequest req) {
-        FamilyMember member = memberRepository.findById(memberId)
-                .orElseThrow(() -> new ResourceNotFoundException("Family member not found: " + memberId));
-        if (Boolean.TRUE.equals(member.getIsRemoved())) {
-            throw new BusinessRuleException("Cannot update a removed family member");
-        }
+        FamilyMember member = requireActiveMember(memberId);
         scopeService.assertCanManageFarmer(member.getFarmer());
 
         String oldSummary = member.getFullName() + " (" + (member.getRelationship() != null ? member.getRelationship() : "Member")
@@ -94,11 +90,7 @@ public class FamilyService {
 
     @Transactional
     public FamilyEventResponse addEvent(UUID memberId, FamilyEventRequest req) {
-        FamilyMember member = memberRepository.findById(memberId)
-                .orElseThrow(() -> new ResourceNotFoundException("Family member not found: " + memberId));
-        if (Boolean.TRUE.equals(member.getIsRemoved())) {
-            throw new BusinessRuleException("Cannot record event for a removed family member");
-        }
+        FamilyMember member = requireActiveMember(memberId);
         scopeService.assertCanManageFarmer(member.getFarmer());
 
         String normalized = req.eventType().trim().toUpperCase(Locale.ROOT);
@@ -108,7 +100,8 @@ public class FamilyService {
         }
         if (Boolean.TRUE.equals(req.removeRecord())) {
             member.setIsRemoved(true);
-            member.setRemovalReason(req.description() != null && !req.description().isBlank() ? req.description() : normalized);
+            String reason = req.description() != null && !req.description().isBlank() ? req.description() : normalized;
+            member.setRemovalReason(reason.length() > 500 ? reason.substring(0, 500) : reason);
             member.setRemovedAt(LocalDateTime.now());
         }
         memberRepository.save(member);
@@ -132,8 +125,7 @@ public class FamilyService {
 
     @Transactional
     public void removeMember(UUID memberId, RemoveWithReasonRequest req) {
-        FamilyMember member = memberRepository.findById(memberId)
-                .orElseThrow(() -> new ResourceNotFoundException("Family member not found: " + memberId));
+        FamilyMember member = requireActiveMember(memberId);
         scopeService.assertCanManageFarmer(member.getFarmer());
 
         String normalized = req.eventType() != null && !req.eventType().isBlank()
@@ -146,7 +138,7 @@ public class FamilyService {
             member.setIsAlive(false);
         }
         member.setIsRemoved(true);
-        member.setRemovalReason(req.reason());
+        member.setRemovalReason(req.reason() != null && req.reason().length() > 500 ? req.reason().substring(0, 500) : req.reason());
         member.setRemovedAt(LocalDateTime.now());
         memberRepository.save(member);
 
@@ -166,8 +158,23 @@ public class FamilyService {
     public List<FamilyEventResponse> listEvents(UUID memberId) {
         FamilyMember member = memberRepository.findById(memberId)
                 .orElseThrow(() -> new ResourceNotFoundException("Family member not found: " + memberId));
+        if (member.getFarmer().getStatus() == com.farmermanagement.farmer.entity.FarmerStatus.DELETED) {
+            throw new ResourceNotFoundException("Farmer is deleted");
+        }
         scopeService.assertCanViewFarmer(member.getFarmer());
         return eventRepository.findByFamilyMemberId(memberId).stream().map(this::toEventResponse).toList();
+    }
+
+    private FamilyMember requireActiveMember(UUID memberId) {
+        FamilyMember member = memberRepository.findById(memberId)
+                .orElseThrow(() -> new ResourceNotFoundException("Family member not found: " + memberId));
+        if (member.getFarmer().getStatus() == com.farmermanagement.farmer.entity.FarmerStatus.DELETED) {
+            throw new BusinessRuleException("Cannot modify family member of a deleted farmer");
+        }
+        if (Boolean.TRUE.equals(member.getIsRemoved())) {
+            throw new BusinessRuleException("Family member has already been removed");
+        }
+        return member;
     }
 
     private FamilyMemberResponse toMemberResponse(FamilyMember m) {

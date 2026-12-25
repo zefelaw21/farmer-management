@@ -148,19 +148,21 @@ public class FarmerRegistrationService {
     }
 
     private void syncPrimaryContact(Farmer farmer, String phone) {
-        if (phone == null || phone.isBlank()) {
-            return;
-        }
-        String trimmed = phone.trim();
         var contacts = contactRepository.findByFarmerId(farmer.getId());
         var primary = contacts.stream()
                 .filter(c -> !Boolean.TRUE.equals(c.getIsRemoved()) && Boolean.TRUE.equals(c.getIsPrimary()))
                 .findFirst()
                 .orElse(null);
-        if (primary != null) {
-            primary.setPhoneNumber(trimmed);
-            contactRepository.save(primary);
+        if (primary == null) {
+            return;
         }
+        if (phone == null || phone.isBlank()) {
+            primary.setIsPrimary(false);
+            contactRepository.save(primary);
+            return;
+        }
+        primary.setPhoneNumber(phone.trim());
+        contactRepository.save(primary);
     }
 
     public Farmer requireActiveFarmer(UUID id) {

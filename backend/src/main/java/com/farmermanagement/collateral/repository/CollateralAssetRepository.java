@@ -23,4 +23,24 @@ public interface CollateralAssetRepository extends JpaRepository<CollateralAsset
     Optional<CollateralAsset> findByBeehiveId(UUID beehiveId);
     Optional<CollateralAsset> findByHouseId(UUID houseId);
     Optional<CollateralAsset> findByOtherAssetId(UUID otherAssetId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT c FROM CollateralAsset c WHERE c.landPlot.id = :id")
+    Optional<CollateralAsset> findByLandPlotIdForUpdate(@Param("id") UUID id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT c FROM CollateralAsset c WHERE c.livestock.id = :id")
+    Optional<CollateralAsset> findByLivestockIdForUpdate(@Param("id") UUID id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT c FROM CollateralAsset c WHERE c.beehive.id = :id")
+    Optional<CollateralAsset> findByBeehiveIdForUpdate(@Param("id") UUID id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT c FROM CollateralAsset c WHERE c.house.id = :id")
+    Optional<CollateralAsset> findByHouseIdForUpdate(@Param("id") UUID id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT c FROM CollateralAsset c WHERE c.otherAsset.id = :id")
+    Optional<CollateralAsset> findByOtherAssetIdForUpdate(@Param("id") UUID id);
 }

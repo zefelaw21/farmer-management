@@ -119,6 +119,11 @@ public class MarketPriceService {
         List<MarketPrice> rows;
         if (woredaId != null) {
             rows = priceRepository.findByWoredaId(woredaId);
+            if (regionId != null) {
+                rows = rows.stream()
+                        .filter(p -> p.getRegion() != null && regionId.equals(p.getRegion().getId()))
+                        .toList();
+            }
         } else if (regionId != null) {
             rows = priceRepository.findByRegionId(regionId);
         } else {
@@ -214,8 +219,18 @@ public class MarketPriceService {
         double weightTotal = 0.0;
         int officialMatches = 0;
 
+        String targetCurrency = (existing != null && existing.getCurrency() != null && !existing.getCurrency().isBlank())
+                ? existing.getCurrency().trim().toUpperCase(Locale.ROOT)
+                : "ETB";
+
         for (MarketPrice p : priceRepository.findAll()) {
             if (p.getPrice() == null || p.getItemName() == null) {
+                continue;
+            }
+            String pCurrency = (p.getCurrency() == null || p.getCurrency().isBlank())
+                    ? "ETB"
+                    : p.getCurrency().trim().toUpperCase(Locale.ROOT);
+            if (!pCurrency.equals(targetCurrency)) {
                 continue;
             }
             String pItem = p.getItemName().trim().toLowerCase(Locale.ROOT);

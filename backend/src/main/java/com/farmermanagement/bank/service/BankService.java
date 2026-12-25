@@ -184,8 +184,10 @@ public class BankService {
             throw new BusinessRuleException("Branch does not belong to the specified bank");
         }
 
-        User user = userRepository.findById(req.userId())
+        User user = userRepository.findByIdForUpdate(req.userId())
+                .or(() -> userRepository.findById(req.userId()))
                 .orElseThrow(() -> new ResourceNotFoundException("User not found: " + req.userId()));
+        branchRepository.findByIdForUpdate(req.branchId());
         if (!Boolean.TRUE.equals(user.getIsActive())) {
             throw new BusinessRuleException("Cannot assign an inactive user as a bank officer");
         }
@@ -283,6 +285,8 @@ public class BankService {
         }
 
         if (isActive) {
+            userRepository.findByIdForUpdate(profile.getUser().getId());
+            branchRepository.findByIdForUpdate(profile.getBranch().getId());
             officerRepository.findByUserIdAndIsActiveTrue(profile.getUser().getId()).ifPresent(existing -> {
                 if (!existing.getId().equals(profile.getId())) {
                     throw new ConflictException("User already has another active bank officer profile");

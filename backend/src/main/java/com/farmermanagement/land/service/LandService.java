@@ -108,7 +108,8 @@ public class LandService {
             historyService.archiveLinkedCollateralIfUnlocked(
                     collateralRepository.findByLandPlotId(plotId), normalized, req.reason(), eventDate);
             plot.setIsRemoved(true);
-            plot.setRemovalReason(req.reason() != null && !req.reason().isBlank() ? req.reason() : normalized);
+            String r = req.reason() != null && !req.reason().isBlank() ? req.reason() : normalized;
+            plot.setRemovalReason(r.length() > 500 ? r.substring(0, 500) : r);
             plot.setRemovedAt(LocalDateTime.now());
         }
         plot.setCurrentStatus(normalized);
@@ -125,6 +126,7 @@ public class LandService {
     @Transactional
     public void removeLandPlot(UUID plotId, RemoveWithReasonRequest req) {
         LandPlot plot = requireLandPlot(plotId);
+        assertPlotNotRemoved(plot);
         scopeService.assertCanManageFarmer(plot.getFarmer());
 
         String normalized = req.eventType() != null && !req.eventType().isBlank()
@@ -140,7 +142,7 @@ public class LandService {
 
         plot.setCurrentStatus(normalized);
         plot.setIsRemoved(true);
-        plot.setRemovalReason(req.reason());
+        plot.setRemovalReason(req.reason() != null && req.reason().length() > 500 ? req.reason().substring(0, 500) : req.reason());
         plot.setRemovedAt(LocalDateTime.now());
         landPlotRepository.save(plot);
 
@@ -151,6 +153,7 @@ public class LandService {
     @Transactional
     public LandCropResponse addCrop(UUID landPlotId, LandCropRequest req) {
         LandPlot plot = requireLandPlot(landPlotId);
+        assertPlotNotRemoved(plot);
         scopeService.assertCanManageFarmer(plot.getFarmer());
         LandCrop saved = landCropRepository.save(LandCrop.builder()
                 .landPlot(plot)
@@ -166,6 +169,9 @@ public class LandService {
     @Transactional(readOnly = true)
     public List<LandCropResponse> listCrops(UUID landPlotId) {
         LandPlot plot = requireLandPlot(landPlotId);
+        if (plot.getFarmer().getStatus() == com.farmermanagement.farmer.entity.FarmerStatus.DELETED) {
+            throw new ResourceNotFoundException("Farmer is deleted");
+        }
         scopeService.assertCanViewFarmer(plot.getFarmer());
         return landCropRepository.findByLandPlotId(landPlotId).stream()
                 .map(c -> new LandCropResponse(c.getId(), landPlotId, c.getCropName(),
@@ -176,6 +182,7 @@ public class LandService {
     @Transactional
     public LandDocumentResponse addDocument(UUID landPlotId, LandDocumentRequest req) {
         LandPlot plot = requireLandPlot(landPlotId);
+        assertPlotNotRemoved(plot);
         scopeService.assertCanManageFarmer(plot.getFarmer());
         LandDocument saved = landDocumentRepository.save(LandDocument.builder()
                 .landPlot(plot)
@@ -189,6 +196,9 @@ public class LandService {
     @Transactional(readOnly = true)
     public List<LandDocumentResponse> listDocuments(UUID landPlotId) {
         LandPlot plot = requireLandPlot(landPlotId);
+        if (plot.getFarmer().getStatus() == com.farmermanagement.farmer.entity.FarmerStatus.DELETED) {
+            throw new ResourceNotFoundException("Farmer is deleted");
+        }
         scopeService.assertCanViewFarmer(plot.getFarmer());
         return landDocumentRepository.findByLandPlotId(landPlotId).stream()
                 .map(d -> new LandDocumentResponse(d.getId(), landPlotId, d.getDocumentType(),
@@ -202,6 +212,9 @@ public class LandService {
     }
 
     private void assertPlotNotRemoved(LandPlot plot) {
+        if (plot.getFarmer().getStatus() == com.farmermanagement.farmer.entity.FarmerStatus.DELETED) {
+            throw new BusinessRuleException("Cannot modify land plot of a deleted farmer");
+        }
         if (Boolean.TRUE.equals(plot.getIsRemoved())) {
             throw new BusinessRuleException("Cannot modify a removed land plot");
         }

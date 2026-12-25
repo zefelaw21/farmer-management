@@ -6,9 +6,12 @@ import com.farmermanagement.auth.entity.RoleName;
 import com.farmermanagement.auth.entity.UserRole;
 import com.farmermanagement.auth.repository.RoleRepository;
 import com.farmermanagement.auth.repository.UserRoleRepository;
+import com.farmermanagement.bank.repository.BankOfficerProfileRepository;
 import com.farmermanagement.common.exception.BusinessRuleException;
 import com.farmermanagement.common.exception.ConflictException;
 import com.farmermanagement.common.exception.ResourceNotFoundException;
+import com.farmermanagement.location.repository.DaAssignmentRepository;
+import com.farmermanagement.location.repository.KebeleRepository;
 import com.farmermanagement.security.SecurityUtils;
 import com.farmermanagement.user.dto.UserDtos.CreateUserRequest;
 import com.farmermanagement.user.dto.UserDtos.UpdateUserRequest;
@@ -44,6 +47,12 @@ class UserServiceTest {
     private RoleRepository roleRepository;
     @Mock
     private UserRoleRepository userRoleRepository;
+    @Mock
+    private KebeleRepository kebeleRepository;
+    @Mock
+    private DaAssignmentRepository daAssignmentRepository;
+    @Mock
+    private BankOfficerProfileRepository bankOfficerProfileRepository;
     @Mock
     private PasswordEncoder passwordEncoder;
     @Mock

@@ -66,6 +66,12 @@ public class LoanService {
         if (application.getStatus() != LoanApplicationStatus.APPROVED) {
             throw new BusinessRuleException("Loan can only be created from an APPROVED application");
         }
+        if (Boolean.FALSE.equals(application.getBank().getIsActive())) {
+            throw new BusinessRuleException("Cannot create loan for an inactive bank");
+        }
+        if (Boolean.FALSE.equals(application.getBranch().getIsActive())) {
+            throw new BusinessRuleException("Cannot create loan for an inactive branch");
+        }
         if (application.getFarmer().getStatus() != FarmerStatus.ACTIVE) {
             throw new BusinessRuleException("Cannot create loan for an inactive/deleted farmer");
         }
@@ -124,7 +130,13 @@ public class LoanService {
             return 0;
         }
         int defaultedCount = 0;
-        for (Loan loan : activeLoans) {
+        for (Loan candidate : activeLoans) {
+            Loan loan = candidate.getId() != null
+                    ? loanRepository.findByIdForUpdate(candidate.getId()).orElse(candidate)
+                    : candidate;
+            if (loan.getStatus() != LoanStatus.ACTIVE) {
+                continue;
+            }
             List<LoanRepaymentSchedule> schedules = scheduleRepository.findByLoanIdOrderByInstallmentNumberAsc(loan.getId());
             for (LoanRepaymentSchedule s : schedules) {
                 if ((s.getStatus() == InstallmentStatus.PENDING || s.getStatus() == InstallmentStatus.PARTIAL)
@@ -149,9 +161,8 @@ public class LoanService {
         return defaultedCount;
     }
 
-    @Transactional
+    @Transactional(readOnly = true)
     public List<LoanResponse> listLoans(LoanStatus status, UUID branchId, UUID farmerId) {
-        processOverdueAndDefaultedLoans();
         List<Loan> loans;
         if (bankScopeService.isSuperAdmin()) {
             if (branchId != null) {
@@ -176,15 +187,19 @@ public class LoanService {
             }
         }
 
+        if (branchId != null && farmerId != null) {
+            loans = loans.stream()
+                    .filter(l -> l.getFarmer() != null && farmerId.equals(l.getFarmer().getId()))
+                    .toList();
+        }
         if (status != null) {
             loans = loans.stream().filter(l -> l.getStatus() == status).toList();
         }
         return loans.stream().map(l -> toResponse(l, null, null)).toList();
     }
 
-    @Transactional
+    @Transactional(readOnly = true)
     public LoanResponse getLoan(UUID loanId) {
-        processOverdueAndDefaultedLoans();
         Loan loan = requireLoan(loanId);
         bankScopeService.assertCanAccessBank(loan.getBank().getId());
         List<LoanRepaymentSchedule> schedules = scheduleRepository.findByLoanIdOrderByInstallmentNumberAsc(loanId);
@@ -212,7 +227,9 @@ public class LoanService {
 
     @Transactional
     public LoanResponse markDefaulted(UUID loanId) {
-        Loan loan = requireLoan(loanId);
+        Loan loan = loanRepository.findByIdForUpdate(loanId)
+                .or(() -> loanRepository.findById(loanId))
+                .orElseThrow(() -> new ResourceNotFoundException("Loan not found: " + loanId));
         bankScopeService.assertCanManageBank(loan.getBank().getId());
         if (loan.getStatus() != LoanStatus.ACTIVE) {
             throw new BusinessRuleException("Only ACTIVE loans can be marked as DEFAULTED");
@@ -300,8 +317,9 @@ public class LoanService {
                         .or(() -> collateralAssetRepository.findById(item.collateralAssetId()))
                         .orElseThrow(() -> new ResourceNotFoundException("Collateral asset not found: " + item.collateralAssetId()));
             } else if (item.assetType() != null && item.sourceAssetId() != null) {
-                asset = collateralService.ensureRegisteredForLoan(
+                CollateralAsset ensured = collateralService.ensureRegisteredForLoan(
                         loan.getFarmer().getId(), item.assetType(), item.sourceAssetId(), item.lockedValue());
+                asset = collateralAssetRepository.findByIdForUpdate(ensured.getId()).orElse(ensured);
             } else {
                 throw new BusinessRuleException("Each collateral entry must specify collateralAssetId or assetType and sourceAssetId");
             }

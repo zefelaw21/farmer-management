@@ -20,7 +20,7 @@ export function DataTable({ columns, rows, loading, emptyMessage, rowKey = 'id' 
         </thead>
         <tbody>
           {rows.map((row, idx) => (
-            <tr key={row[rowKey] ?? idx}>
+            <tr key={(typeof rowKey === 'function' ? rowKey(row) : row[rowKey]) ?? idx}>
               {columns.map((col) => (
                 <td key={col.key} className={col.numeric ? 'num' : undefined}>
                   {col.render ? col.render(row) : (row[col.key] ?? '—')}

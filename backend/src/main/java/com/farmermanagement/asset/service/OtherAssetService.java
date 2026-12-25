@@ -65,10 +65,7 @@ public class OtherAssetService {
 
     @Transactional
     public OtherAssetResponse updateOtherAsset(UUID assetId, OtherAssetRequest req) {
-        OtherAsset asset = requireOtherAsset(assetId);
-        if (Boolean.TRUE.equals(asset.getIsRemoved())) {
-            throw new BusinessRuleException("Cannot update a removed asset");
-        }
+        OtherAsset asset = requireActiveOtherAsset(assetId);
         scopeService.assertCanManageFarmer(asset.getFarmer());
 
         String oldSummary = asset.getAssetName() + " (Qty: " + asset.getQuantity() + ")";
@@ -88,10 +85,7 @@ public class OtherAssetService {
 
     @Transactional
     public void removeOtherAsset(UUID assetId, RemoveWithReasonRequest req) {
-        OtherAsset asset = requireOtherAsset(assetId);
-        if (Boolean.TRUE.equals(asset.getIsRemoved())) {
-            throw new BusinessRuleException("Asset is already removed");
-        }
+        OtherAsset asset = requireActiveOtherAsset(assetId);
         scopeService.assertCanManageFarmer(asset.getFarmer());
 
         String eventType = req.eventType() != null && !req.eventType().isBlank() ? req.eventType().trim().toUpperCase() : "REMOVED";
@@ -112,7 +106,7 @@ public class OtherAssetService {
 
     @Transactional
     public OtherAssetPhotoResponse addOtherAssetPhoto(UUID otherAssetId, OtherAssetPhotoRequest req) {
-        OtherAsset asset = requireOtherAsset(otherAssetId);
+        OtherAsset asset = requireActiveOtherAsset(otherAssetId);
         scopeService.assertCanManageFarmer(asset.getFarmer());
         OtherAssetPhoto saved = otherAssetPhotoRepository.save(OtherAssetPhoto.builder()
                 .otherAsset(asset)
@@ -124,10 +118,24 @@ public class OtherAssetService {
     @Transactional(readOnly = true)
     public List<OtherAssetPhotoResponse> listOtherAssetPhotos(UUID otherAssetId) {
         OtherAsset asset = requireOtherAsset(otherAssetId);
+        if (asset.getFarmer().getStatus() == com.farmermanagement.farmer.entity.FarmerStatus.DELETED) {
+            throw new ResourceNotFoundException("Farmer is deleted");
+        }
         scopeService.assertCanViewFarmer(asset.getFarmer());
         return otherAssetPhotoRepository.findByOtherAssetId(otherAssetId).stream()
                 .map(p -> new OtherAssetPhotoResponse(p.getId(), otherAssetId, p.getPhotoPath(), p.getUploadedAt()))
                 .toList();
+    }
+
+    private OtherAsset requireActiveOtherAsset(UUID id) {
+        OtherAsset asset = requireOtherAsset(id);
+        if (asset.getFarmer().getStatus() == com.farmermanagement.farmer.entity.FarmerStatus.DELETED) {
+            throw new BusinessRuleException("Cannot modify asset of a deleted farmer");
+        }
+        if (Boolean.TRUE.equals(asset.getIsRemoved())) {
+            throw new BusinessRuleException("Asset has already been removed");
+        }
+        return asset;
     }
 
     public OtherAsset requireOtherAsset(UUID id) {

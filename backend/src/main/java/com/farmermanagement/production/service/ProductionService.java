@@ -44,27 +44,9 @@ public class ProductionService {
         Farmer farmer = farmerService.requireActiveFarmer(farmerId);
         scopeService.assertCanManageFarmer(farmer);
 
-        LandPlot plot = null;
-        if (req.landPlotId() != null) {
-            plot = landService.requireLandPlot(req.landPlotId());
-            if (!plot.getFarmer().getId().equals(farmerId)) {
-                throw new BusinessRuleException("Land plot does not belong to farmer");
-            }
-        }
-        Livestock livestock = null;
-        if (req.livestockId() != null) {
-            livestock = livestockService.requireLivestock(req.livestockId());
-            if (!livestock.getFarmer().getId().equals(farmerId)) {
-                throw new BusinessRuleException("Livestock does not belong to farmer");
-            }
-        }
-        Beehive beehive = null;
-        if (req.beehiveId() != null) {
-            beehive = beehiveService.requireBeehive(req.beehiveId());
-            if (!beehive.getFarmer().getId().equals(farmerId)) {
-                throw new BusinessRuleException("Beehive does not belong to farmer");
-            }
-        }
+        LandPlot plot = resolveActivePlot(farmerId, req.landPlotId());
+        Livestock livestock = resolveActiveLivestock(farmerId, req.livestockId());
+        Beehive beehive = resolveActiveBeehive(farmerId, req.beehiveId());
 
         BigDecimal profit = req.profit();
         if (profit == null && req.totalRevenue() != null && req.totalCost() != null) {
@@ -103,34 +85,15 @@ public class ProductionService {
 
     @Transactional
     public ProductionRecordResponse updateProduction(UUID recordId, ProductionRecordRequest req) {
-        ProductionRecord rec = productionRepository.findById(recordId)
-                .orElseThrow(() -> new ResourceNotFoundException("Production record not found: " + recordId));
+        ProductionRecord rec = requireActiveProduction(recordId);
         scopeService.assertCanManageFarmer(rec.getFarmer());
         UUID farmerId = rec.getFarmer().getId();
 
         String oldSummary = rec.getProductName() + " (" + rec.getQuantity() + " " + rec.getUnit() + ")";
 
-        LandPlot plot = null;
-        if (req.landPlotId() != null) {
-            plot = landService.requireLandPlot(req.landPlotId());
-            if (!plot.getFarmer().getId().equals(farmerId)) {
-                throw new BusinessRuleException("Land plot does not belong to farmer");
-            }
-        }
-        Livestock livestock = null;
-        if (req.livestockId() != null) {
-            livestock = livestockService.requireLivestock(req.livestockId());
-            if (!livestock.getFarmer().getId().equals(farmerId)) {
-                throw new BusinessRuleException("Livestock does not belong to farmer");
-            }
-        }
-        Beehive beehive = null;
-        if (req.beehiveId() != null) {
-            beehive = beehiveService.requireBeehive(req.beehiveId());
-            if (!beehive.getFarmer().getId().equals(farmerId)) {
-                throw new BusinessRuleException("Beehive does not belong to farmer");
-            }
-        }
+        LandPlot plot = resolveActivePlot(farmerId, req.landPlotId());
+        Livestock livestock = resolveActiveLivestock(farmerId, req.livestockId());
+        Beehive beehive = resolveActiveBeehive(farmerId, req.beehiveId());
 
         BigDecimal profit = req.profit();
         if (profit == null && req.totalRevenue() != null && req.totalCost() != null) {
@@ -160,8 +123,7 @@ public class ProductionService {
 
     @Transactional
     public void removeProduction(UUID recordId, RemoveWithReasonRequest req) {
-        ProductionRecord rec = productionRepository.findById(recordId)
-                .orElseThrow(() -> new ResourceNotFoundException("Production record not found: " + recordId));
+        ProductionRecord rec = requireActiveProduction(recordId);
         scopeService.assertCanManageFarmer(rec.getFarmer());
 
         String eventType = req.eventType() != null && !req.eventType().isBlank() ? req.eventType().trim().toUpperCase() : "REMOVED";
@@ -169,12 +131,51 @@ public class ProductionService {
         String oldSummary = rec.getProductName() + " (" + rec.getQuantity() + " " + rec.getUnit() + ")";
 
         rec.setIsRemoved(true);
-        rec.setRemovalReason(req.reason());
+        rec.setRemovalReason(req.reason() != null && req.reason().length() > 500 ? req.reason().substring(0, 500) : req.reason());
         rec.setRemovedAt(LocalDateTime.now());
         productionRepository.save(rec);
 
         historyService.record(rec.getFarmer(), "PRODUCTION", rec.getId(), rec.getProductName(),
                 eventType, req.reason(), eventDate, oldSummary, "Removed (" + eventType + ")");
+    }
+
+    private ProductionRecord requireActiveProduction(UUID recordId) {
+        ProductionRecord rec = productionRepository.findById(recordId)
+                .orElseThrow(() -> new ResourceNotFoundException("Production record not found: " + recordId));
+        if (rec.getFarmer().getStatus() == com.farmermanagement.farmer.entity.FarmerStatus.DELETED) {
+            throw new BusinessRuleException("Cannot modify production record of a deleted farmer");
+        }
+        if (Boolean.TRUE.equals(rec.getIsRemoved())) {
+            throw new BusinessRuleException("Production record has already been removed");
+        }
+        return rec;
+    }
+
+    private LandPlot resolveActivePlot(UUID farmerId, UUID landPlotId) {
+        if (landPlotId == null) return null;
+        LandPlot plot = landService.requireLandPlot(landPlotId);
+        if (!plot.getFarmer().getId().equals(farmerId) || Boolean.TRUE.equals(plot.getIsRemoved())) {
+            throw new BusinessRuleException("Active land plot does not belong to farmer");
+        }
+        return plot;
+    }
+
+    private Livestock resolveActiveLivestock(UUID farmerId, UUID livestockId) {
+        if (livestockId == null) return null;
+        Livestock livestock = livestockService.requireLivestock(livestockId);
+        if (!livestock.getFarmer().getId().equals(farmerId) || Boolean.TRUE.equals(livestock.getIsRemoved())) {
+            throw new BusinessRuleException("Active livestock does not belong to farmer");
+        }
+        return livestock;
+    }
+
+    private Beehive resolveActiveBeehive(UUID farmerId, UUID beehiveId) {
+        if (beehiveId == null) return null;
+        Beehive beehive = beehiveService.requireBeehive(beehiveId);
+        if (!beehive.getFarmer().getId().equals(farmerId) || Boolean.TRUE.equals(beehive.getIsRemoved())) {
+            throw new BusinessRuleException("Active beehive does not belong to farmer");
+        }
+        return beehive;
     }
 
     private ProductionRecordResponse toResponse(ProductionRecord p) {

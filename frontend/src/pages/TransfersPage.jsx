@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { farmersApi, locationsApi, transfersApi } from '../services/api';
-import { useLanguage, useToast } from '../hooks/useApp';
+import { useAuth, useLanguage, useToast } from '../hooks/useApp';
 import { ErrorAlert, FilterBar, FormField, PageHeader, StatusBadge } from '../components/CommonUi';
 import { DataTable } from '../components/DataTable';
 import { SearchableSelect } from '../components/SearchableSelect';
 import { matchesQuery } from '../utils/filterUtils';
 
 export function TransfersPage() {
+  const { user, hasRole } = useAuth();
   const { t } = useLanguage();
   const toast = useToast();
+  const isSuperAdmin = hasRole('SUPER_ADMIN');
 
   const [farmers, setFarmers] = useState([]);
   const [kebeles, setKebeles] = useState([]);
@@ -66,6 +68,18 @@ export function TransfersPage() {
     kebeles.forEach((k) => { map[k.id] = `${k.name} (${k.kebeleCode})`; });
     return map;
   }, [kebeles]);
+
+  const kebeleDaMap = useMemo(() => {
+    const map = {};
+    kebeles.forEach((k) => { map[k.id] = k.currentDaUserId; });
+    return map;
+  }, [kebeles]);
+
+  const canDecideTransfer = useCallback((row) => {
+    if (row.status !== 'PENDING') return false;
+    if (isSuperAdmin) return true;
+    return Boolean(user?.id && kebeleDaMap[row.newKebeleId] === user.id);
+  }, [isSuperAdmin, kebeleDaMap, user]);
 
   const farmerOptions = useMemo(() => farmers.map((f) => ({
     value: f.id,
@@ -220,7 +234,7 @@ export function TransfersPage() {
               key: 'actions',
               label: t('actions'),
               render: (r) => (
-                r.status === 'PENDING' ? (
+                canDecideTransfer(r) ? (
                   <div style={{ display: 'flex', gap: 6 }}>
                     <button type="button" className="btn btn-sm btn-primary" onClick={() => handleDecision(r.id, true)}>
                       {t('approve')}
@@ -229,7 +243,7 @@ export function TransfersPage() {
                       {t('reject')}
                     </button>
                   </div>
-                ) : (r.newFarmerCode || '—')
+                ) : (r.newFarmerCode || (r.status === 'PENDING' ? 'Awaiting destination DA' : '—'))
               ),
             },
           ]}

@@ -149,7 +149,7 @@ export function FarmersPage() {
       setLookupResult(res);
     } catch (err) {
       setLookupResult(null);
-      if (!canManage || filteredFarmers.length === 0) {
+      if (!canViewList || filteredFarmers.length === 0) {
         setError(err);
       }
     }
@@ -375,8 +375,6 @@ export function FarmersPage() {
                   options: [
                     { value: '', label: t('allStatuses') },
                     { value: 'ACTIVE', label: t('active') },
-                    { value: 'TRANSFERRED', label: 'TRANSFERRED' },
-                    { value: 'INACTIVE', label: t('inactive') },
                   ],
                 },
               ]}

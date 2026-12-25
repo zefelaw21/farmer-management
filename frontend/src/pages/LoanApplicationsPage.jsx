@@ -516,6 +516,7 @@ export function LoanApplicationsPage() {
                   </div>
 
                   <DataTable
+                    rowKey={(r) => r.collateralAssetId || r.sourceAssetId}
                     rows={searchResult.allProperties || searchResult.collaterals || []}
                     emptyMessage="No property or collateral assets registered for this farmer."
                     columns={[

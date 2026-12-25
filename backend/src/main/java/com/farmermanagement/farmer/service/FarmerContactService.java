@@ -1,5 +1,6 @@
 package com.farmermanagement.farmer.service;
 
+import com.farmermanagement.common.exception.BusinessRuleException;
 import com.farmermanagement.common.exception.ResourceNotFoundException;
 import com.farmermanagement.farmer.dto.FarmerDtos.FarmerContactRequest;
 import com.farmermanagement.farmer.dto.FarmerDtos.FarmerContactResponse;
@@ -7,6 +8,7 @@ import com.farmermanagement.farmer.dto.FarmerDtos.RemoveWithReasonRequest;
 
 import com.farmermanagement.farmer.entity.Farmer;
 import com.farmermanagement.farmer.entity.FarmerContact;
+import com.farmermanagement.farmer.entity.FarmerStatus;
 import com.farmermanagement.farmer.repository.FarmerContactRepository;
 import com.farmermanagement.farmer.repository.FarmerRepository;
 import com.farmermanagement.security.AccessScopeService;
@@ -65,12 +67,12 @@ public class FarmerContactService {
 
     @Transactional
     public FarmerContactResponse update(UUID contactId, FarmerContactRequest req) {
-        FarmerContact contact = contactRepository.findById(contactId)
-                .orElseThrow(() -> new ResourceNotFoundException("Contact not found: " + contactId));
+        FarmerContact contact = requireActiveContact(contactId);
         Farmer farmer = contact.getFarmer();
         scopeService.assertCanManageFarmer(farmer);
 
         String oldSummary = contact.getPhoneNumber() + " (" + (contact.getContactOwnerName() != null ? contact.getContactOwnerName() : "—") + ")";
+        boolean wasPrimary = Boolean.TRUE.equals(contact.getIsPrimary());
         boolean primary = Boolean.TRUE.equals(req.isPrimary());
         if (primary) {
             contactRepository.findByFarmerId(farmer.getId()).stream()
@@ -80,6 +82,9 @@ public class FarmerContactService {
                         contactRepository.save(c);
                     });
             farmer.setPrimaryPhone(req.phoneNumber());
+            farmerRepository.save(farmer);
+        } else if (wasPrimary) {
+            farmer.setPrimaryPhone(null);
             farmerRepository.save(farmer);
         }
         contact.setPhoneNumber(req.phoneNumber());
@@ -96,20 +101,40 @@ public class FarmerContactService {
 
     @Transactional
     public void remove(UUID contactId, RemoveWithReasonRequest req) {
-        FarmerContact contact = contactRepository.findById(contactId)
-                .orElseThrow(() -> new ResourceNotFoundException("Contact not found: " + contactId));
+        FarmerContact contact = requireActiveContact(contactId);
         Farmer farmer = contact.getFarmer();
         scopeService.assertCanManageFarmer(farmer);
         String eventType = req.eventType() != null && !req.eventType().isBlank() ? req.eventType().trim().toUpperCase() : "REMOVED";
         String oldSummary = contact.getPhoneNumber() + " (" + (contact.getContactOwnerName() != null ? contact.getContactOwnerName() : "—") + ")";
 
+        if (Boolean.TRUE.equals(contact.getIsPrimary())) {
+            farmer.setPrimaryPhone(null);
+            farmerRepository.save(farmer);
+        }
+
         contact.setIsRemoved(true);
         contact.setIsPrimary(false);
-        contact.setRemovalReason(req.reason());
+        contact.setRemovalReason(truncate500(req.reason()));
         contact.setRemovedAt(LocalDateTime.now());
         contactRepository.save(contact);
 
         historyService.record(farmer, "CONTACT", contact.getId(), contact.getPhoneNumber(),
                 eventType, req.reason(), req.eventDate(), oldSummary, "Removed from active contacts");
+    }
+
+    private FarmerContact requireActiveContact(UUID contactId) {
+        FarmerContact contact = contactRepository.findById(contactId)
+                .orElseThrow(() -> new ResourceNotFoundException("Contact not found: " + contactId));
+        if (contact.getFarmer().getStatus() == FarmerStatus.DELETED) {
+            throw new BusinessRuleException("Cannot modify contact of a deleted farmer");
+        }
+        if (Boolean.TRUE.equals(contact.getIsRemoved())) {
+            throw new BusinessRuleException("Contact has already been removed");
+        }
+        return contact;
+    }
+
+    private String truncate500(String s) {
+        return s != null && s.length() > 500 ? s.substring(0, 500) : s;
     }
 }

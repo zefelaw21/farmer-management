@@ -1,6 +1,7 @@
 package com.farmermanagement.sync.service;
 
 import com.farmermanagement.auth.entity.RoleName;
+import com.farmermanagement.common.exception.BusinessRuleException;
 import com.farmermanagement.common.exception.ConflictException;
 import com.farmermanagement.common.exception.ForbiddenOperationException;
 import com.farmermanagement.common.exception.ResourceNotFoundException;
@@ -52,6 +53,9 @@ public class SyncService {
         if (!securityUtils.hasRole(RoleName.SUPER_ADMIN)
                 && !record.getUser().getId().equals(securityUtils.currentUserId())) {
             throw new ForbiddenOperationException("Cannot modify another user's sync record");
+        }
+        if (record.getStatus() == SyncStatus.SYNCED && req.status() != SyncStatus.SYNCED) {
+            throw new BusinessRuleException("Already SYNCED record cannot transition back to " + req.status());
         }
         record.setStatus(req.status());
         record.setErrorMessage(req.errorMessage());

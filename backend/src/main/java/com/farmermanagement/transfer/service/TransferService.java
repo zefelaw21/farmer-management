@@ -46,7 +46,11 @@ public class TransferService {
 
     @Transactional
     public TransferResponse requestTransfer(RequestTransferRequest req) {
-        Farmer farmer = farmerService.requireActiveFarmer(req.farmerId());
+        Farmer farmer = farmerRepository.findByIdForUpdate(req.farmerId())
+                .orElseGet(() -> farmerService.requireActiveFarmer(req.farmerId()));
+        if (farmer.getStatus() != com.farmermanagement.farmer.entity.FarmerStatus.ACTIVE) {
+            farmerService.requireActiveFarmer(req.farmerId());
+        }
         scopeService.assertCanManageFarmer(farmer);
 
         Kebele oldKebele = farmer.getCurrentKebele();
@@ -82,7 +86,9 @@ public class TransferService {
 
     @Transactional
     public TransferResponse approveTransfer(UUID transferId) {
-        FarmerTransfer transfer = requireTransfer(transferId);
+        FarmerTransfer transfer = transferRepository.findByIdForUpdate(transferId)
+                .or(() -> transferRepository.findById(transferId))
+                .orElseThrow(() -> new com.farmermanagement.common.exception.ResourceNotFoundException("Transfer request not found: " + transferId));
         if (transfer.getStatus() != TransferStatus.PENDING) {
             throw new BusinessRuleException("Transfer request is not pending");
         }
@@ -91,7 +97,8 @@ public class TransferService {
         }
 
         LocalDateTime now = LocalDateTime.now();
-        Farmer farmer = transfer.getFarmer();
+        Farmer farmer = farmerRepository.findByIdForUpdate(transfer.getFarmer().getId())
+                .orElse(transfer.getFarmer());
         if (farmer.getStatus() == FarmerStatus.DELETED) {
             throw new BusinessRuleException("Cannot approve transfer for a deleted farmer");
         }
@@ -128,7 +135,9 @@ public class TransferService {
 
     @Transactional
     public TransferResponse rejectTransfer(UUID transferId) {
-        FarmerTransfer transfer = requireTransfer(transferId);
+        FarmerTransfer transfer = transferRepository.findByIdForUpdate(transferId)
+                .or(() -> transferRepository.findById(transferId))
+                .orElseThrow(() -> new com.farmermanagement.common.exception.ResourceNotFoundException("Transfer request not found: " + transferId));
         if (transfer.getStatus() != TransferStatus.PENDING) {
             throw new BusinessRuleException("Transfer request is not pending");
         }

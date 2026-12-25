@@ -59,6 +59,7 @@ export function ImageUploadField({
             <img
               src={resolveAssetUrl(value)}
               alt={label || 'Preview'}
+              crossOrigin={String(resolveAssetUrl(value)).includes('/api/files/') ? 'anonymous' : undefined}
               style={{
                 width: 44,
                 height: 44,
@@ -115,6 +116,7 @@ export function ImageThumb({ src, alt = 'Image', size = 40 }) {
       <img
         src={resolved}
         alt={alt}
+        crossOrigin={resolved.includes('/api/files/') ? 'anonymous' : undefined}
         onClick={() => setOpen(true)}
         style={{
           width: size,
@@ -131,6 +133,7 @@ export function ImageThumb({ src, alt = 'Image', size = 40 }) {
           <img
             src={resolved}
             alt={alt}
+            crossOrigin={resolved.includes('/api/files/') ? 'anonymous' : undefined}
             style={{ maxWidth: '100%', maxHeight: '70vh', borderRadius: 12 }}
           />
         </div>

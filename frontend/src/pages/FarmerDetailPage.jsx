@@ -603,7 +603,30 @@ export function FarmerDetailPage() {
                 <button type="submit" className="btn btn-primary" disabled={submittingModal}>
                   {submittingModal ? t('loading') : t('update')}
                 </button>
-                <button type="button" className="btn btn-secondary" onClick={() => setEditingProfile(false)}>{t('cancel')}</button>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => {
+                    if (farmer) {
+                      setEditProfile({
+                        firstName: farmer.firstName || '',
+                        middleName: farmer.middleName || '',
+                        lastName: farmer.lastName || '',
+                        gender: farmer.gender || 'MALE',
+                        dateOfBirth: farmer.dateOfBirth || '',
+                        maritalStatus: farmer.maritalStatus || 'MARRIED',
+                        educationLevel: farmer.educationLevel || '',
+                        occupation: farmer.occupation || '',
+                        primaryPhone: farmer.primaryPhone || '',
+                        profilePhoto: farmer.profilePhoto || '',
+                        idCardPhoto: farmer.idCardPhoto || '',
+                      });
+                    }
+                    setEditingProfile(false);
+                  }}
+                >
+                  {t('cancel')}
+                </button>
               </div>
             </form>
           ) : (
@@ -1394,8 +1417,8 @@ export function FarmerDetailPage() {
               payload: {
                 ...landForm,
                 areaSize: Number(landForm.areaSize),
-                latitude: landForm.latitude ? Number(landForm.latitude) : null,
-                longitude: landForm.longitude ? Number(landForm.longitude) : null,
+                latitude: landForm.latitude !== '' && landForm.latitude !== null ? Number(landForm.latitude) : null,
+                longitude: landForm.longitude !== '' && landForm.longitude !== null ? Number(landForm.longitude) : null,
                 locationDescription: landForm.locationDescription || null,
                 photoUrl: landForm.photoUrl || null,
               },
@@ -1459,8 +1482,8 @@ export function FarmerDetailPage() {
                 livestockId: prodForm.livestockId || null,
                 beehiveId: prodForm.beehiveId || null,
                 quantity: Number(prodForm.quantity),
-                totalCost: prodForm.totalCost ? Number(prodForm.totalCost) : null,
-                totalRevenue: prodForm.totalRevenue ? Number(prodForm.totalRevenue) : null,
+                totalCost: prodForm.totalCost !== '' && prodForm.totalCost !== null ? Number(prodForm.totalCost) : null,
+                totalRevenue: prodForm.totalRevenue !== '' && prodForm.totalRevenue !== null ? Number(prodForm.totalRevenue) : null,
                 photoUrl: prodForm.photoUrl || null,
               },
               summary: `${formModal.editing ? 'Update' : 'Record'} production ${prodForm.productName}`,
@@ -1754,6 +1777,7 @@ export function FarmerDetailPage() {
       />
 
       <LandCropsModal
+        key={landCropsModal.plot?.id || 'none'}
         state={landCropsModal}
         onClose={() => setLandCropsModal({ open: false, plot: null, crops: [], canEdit: false })}
         onRefresh={async (plot) => {
@@ -1763,6 +1787,7 @@ export function FarmerDetailPage() {
       />
 
       <LivestockProductsModal
+        key={livestockModal.livestock?.id || 'none'}
         state={livestockModal}
         onClose={() => setLivestockModal({ open: false, livestock: null, products: [], canEdit: false })}
         onRefresh={async (l) => {
@@ -1772,6 +1797,7 @@ export function FarmerDetailPage() {
       />
 
       <BeehiveHoneyModal
+        key={beehiveModal.beehive?.id || 'none'}
         state={beehiveModal}
         onClose={() => setBeehiveModal({ open: false, beehive: null, honey: [], canEdit: false })}
         onRefresh={async (b) => {
@@ -1788,6 +1814,7 @@ export function FarmerDetailPage() {
       />
 
       <CreateLivestockTypeModal
+        key={livestockTypeOpen ? 'open' : 'closed'}
         open={livestockTypeOpen}
         onClose={() => setLivestockTypeOpen(false)}
         onSuccess={loadAll}

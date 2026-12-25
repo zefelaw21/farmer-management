@@ -72,10 +72,7 @@ public class BeekeepingService {
 
     @Transactional
     public BeehiveResponse updateBeehive(UUID beehiveId, BeehiveRequest req) {
-        Beehive beehive = requireBeehive(beehiveId);
-        if (Boolean.TRUE.equals(beehive.getIsRemoved())) {
-            throw new BusinessRuleException("Cannot update a removed beehive record");
-        }
+        Beehive beehive = requireActiveBeehive(beehiveId);
         scopeService.assertCanManageFarmer(beehive.getFarmer());
 
         String oldSummary = (beehive.getHiveType() != null ? beehive.getHiveType() : "Beehive")
@@ -103,10 +100,7 @@ public class BeekeepingService {
 
     @Transactional
     public BeehiveEventResponse addBeehiveEvent(UUID beehiveId, BeehiveEventRequest req) {
-        Beehive beehive = requireBeehive(beehiveId);
-        if (Boolean.TRUE.equals(beehive.getIsRemoved())) {
-            throw new BusinessRuleException("Cannot record event for a removed beehive record");
-        }
+        Beehive beehive = requireActiveBeehive(beehiveId);
         scopeService.assertCanManageFarmer(beehive.getFarmer());
 
         long oldQty = beehive.getQuantity() != null ? beehive.getQuantity() : 0L;
@@ -117,7 +111,7 @@ public class BeekeepingService {
             historyService.archiveLinkedCollateralIfUnlocked(
                     collateralRepository.findByBeehiveId(beehiveId), normalized, reason, req.eventDate());
             beehive.setIsRemoved(true);
-            beehive.setRemovalReason(reason);
+            beehive.setRemovalReason(reason.length() > 500 ? reason.substring(0, 500) : reason);
             beehive.setRemovedAt(LocalDateTime.now());
         }
         beehiveRepository.save(beehive);
@@ -142,7 +136,7 @@ public class BeekeepingService {
 
     @Transactional
     public void removeBeehive(UUID beehiveId, RemoveWithReasonRequest req) {
-        Beehive beehive = requireBeehive(beehiveId);
+        Beehive beehive = requireActiveBeehive(beehiveId);
         scopeService.assertCanManageFarmer(beehive.getFarmer());
 
         String normalized = req.eventType() != null && !req.eventType().isBlank()
@@ -198,6 +192,9 @@ public class BeekeepingService {
     @Transactional(readOnly = true)
     public List<BeehiveEventResponse> listBeehiveEvents(UUID beehiveId) {
         Beehive beehive = requireBeehive(beehiveId);
+        if (beehive.getFarmer().getStatus() == com.farmermanagement.farmer.entity.FarmerStatus.DELETED) {
+            throw new ResourceNotFoundException("Farmer is deleted");
+        }
         scopeService.assertCanViewFarmer(beehive.getFarmer());
         return beehiveEventRepository.findByBeehiveId(beehiveId).stream()
                 .map(e -> new BeehiveEventResponse(e.getId(), beehiveId, e.getEventType(),
@@ -207,7 +204,7 @@ public class BeekeepingService {
 
     @Transactional
     public HoneyProductionResponse addHoneyProduction(UUID beehiveId, HoneyProductionRequest req) {
-        Beehive beehive = requireBeehive(beehiveId);
+        Beehive beehive = requireActiveBeehive(beehiveId);
         scopeService.assertCanManageFarmer(beehive.getFarmer());
         HoneyProduction saved = honeyProductionRepository.save(HoneyProduction.builder()
                 .beehive(beehive)
@@ -223,11 +220,25 @@ public class BeekeepingService {
     @Transactional(readOnly = true)
     public List<HoneyProductionResponse> listHoneyProduction(UUID beehiveId) {
         Beehive beehive = requireBeehive(beehiveId);
+        if (beehive.getFarmer().getStatus() == com.farmermanagement.farmer.entity.FarmerStatus.DELETED) {
+            throw new ResourceNotFoundException("Farmer is deleted");
+        }
         scopeService.assertCanViewFarmer(beehive.getFarmer());
         return honeyProductionRepository.findByBeehiveId(beehiveId).stream()
                 .map(h -> new HoneyProductionResponse(h.getId(), beehiveId, h.getQuantity(),
                         h.getUnit(), h.getProductionDate(), h.getEstimatedValue()))
                 .toList();
+    }
+
+    private Beehive requireActiveBeehive(UUID id) {
+        Beehive beehive = requireBeehive(id);
+        if (beehive.getFarmer().getStatus() == com.farmermanagement.farmer.entity.FarmerStatus.DELETED) {
+            throw new BusinessRuleException("Cannot modify beehive of a deleted farmer");
+        }
+        if (Boolean.TRUE.equals(beehive.getIsRemoved())) {
+            throw new BusinessRuleException("Beehive record has already been removed");
+        }
+        return beehive;
     }
 
     public Beehive requireBeehive(UUID id) {

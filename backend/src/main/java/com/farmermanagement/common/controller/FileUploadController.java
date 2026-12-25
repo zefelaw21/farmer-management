@@ -57,11 +57,11 @@ public class FileUploadController {
         }
 
         try {
-            byte[] header = new byte[12];
-            int read;
+            byte[] header;
             try (InputStream probe = file.getInputStream()) {
-                read = probe.read(header);
+                header = probe.readNBytes(12);
             }
+            int read = header.length;
             if (!matchesMagicBytes(ext, header, read)) {
                 throw new BusinessRuleException("File content does not match ." + ext + " format");
             }

@@ -13,6 +13,7 @@ import com.farmermanagement.common.exception.ForbiddenOperationException;
 import com.farmermanagement.common.exception.ResourceNotFoundException;
 import com.farmermanagement.farmer.dto.FarmerDtos.BankFarmerLookupResponse;
 import com.farmermanagement.farmer.entity.Farmer;
+import com.farmermanagement.farmer.entity.FarmerStatus;
 import com.farmermanagement.farmer.service.FarmerLookupService;
 import com.farmermanagement.farmer.service.FarmerRegistrationService;
 import com.farmermanagement.loan.dto.LoanDtos.*;
@@ -95,6 +96,11 @@ public class LoanApplicationService {
             } else {
                 applications = applicationRepository.findAll();
             }
+            if (branchId != null && farmerId != null) {
+                applications = applications.stream()
+                        .filter(a -> a.getFarmer() != null && farmerId.equals(a.getFarmer().getId()))
+                        .toList();
+            }
             if (status != null) {
                 applications = applications.stream().filter(a -> a.getStatus() == status).toList();
             }
@@ -114,6 +120,11 @@ public class LoanApplicationService {
             applications = applicationRepository.findByBankIdOrderByApplicationDateDesc(bankId);
         }
 
+        if (branchId != null && farmerId != null) {
+            applications = applications.stream()
+                    .filter(a -> a.getFarmer() != null && farmerId.equals(a.getFarmer().getId()))
+                    .toList();
+        }
         if (status != null) {
             applications = applications.stream().filter(a -> a.getStatus() == status).toList();
         }
@@ -129,10 +140,21 @@ public class LoanApplicationService {
 
     @Transactional
     public LoanApplicationResponse approve(UUID applicationId) {
-        LoanApplication app = requireApplication(applicationId);
+        LoanApplication app = applicationRepository.findByIdForUpdate(applicationId)
+                .or(() -> applicationRepository.findById(applicationId))
+                .orElseThrow(() -> new ResourceNotFoundException("Loan application not found: " + applicationId));
         bankScopeService.assertCanOperateOnBranch(app.getBank().getId(), app.getBranch().getId());
         if (app.getStatus() != LoanApplicationStatus.PENDING) {
             throw new BusinessRuleException("Only PENDING loan applications can be approved");
+        }
+        if (app.getFarmer().getStatus() != FarmerStatus.ACTIVE) {
+            throw new BusinessRuleException("Cannot approve loan application for an inactive/deleted farmer");
+        }
+        if (Boolean.FALSE.equals(app.getBank().getIsActive())) {
+            throw new BusinessRuleException("Cannot approve loan application for an inactive bank");
+        }
+        if (Boolean.FALSE.equals(app.getBranch().getIsActive())) {
+            throw new BusinessRuleException("Cannot approve loan application for an inactive branch");
         }
 
         app.setStatus(LoanApplicationStatus.APPROVED);
@@ -149,7 +171,9 @@ public class LoanApplicationService {
 
     @Transactional
     public LoanApplicationResponse reject(UUID applicationId, RejectLoanApplicationRequest req) {
-        LoanApplication app = requireApplication(applicationId);
+        LoanApplication app = applicationRepository.findByIdForUpdate(applicationId)
+                .or(() -> applicationRepository.findById(applicationId))
+                .orElseThrow(() -> new ResourceNotFoundException("Loan application not found: " + applicationId));
         bankScopeService.assertCanOperateOnBranch(app.getBank().getId(), app.getBranch().getId());
         if (app.getStatus() != LoanApplicationStatus.PENDING) {
             throw new BusinessRuleException("Only PENDING loan applications can be rejected");

@@ -203,7 +203,7 @@ public class DemoDataSeeder implements CommandLineRunner {
     @Transactional
     public void run(String... args) {
         if (kebeleRepository.findByKebeleCode("BDR-KB-01").isPresent()
-                && bankRepository.findByBankCode("CBE").isPresent()) {
+                || bankRepository.findByBankCode("CBE").isPresent()) {
             return;
         }
 

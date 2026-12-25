@@ -534,6 +534,7 @@ export function BanksPage() {
                     title="Assign Sub-Officer"
                     aria-label="Assign Sub-Officer"
                     onClick={() => {
+                      setModalError(null);
                       setOfficerForm({ userId: '', branchId: '' });
                       setOfficerModal(true);
                     }}
@@ -628,7 +629,12 @@ export function BanksPage() {
                       className="btn btn-primary btn-sm modal-plus-btn"
                       title="Add Branch"
                       aria-label="Add Branch"
-                      onClick={() => setBranchModal(true)}
+                      onClick={() => {
+                        setModalError(null);
+                        setEditingBranch(null);
+                        setBranchForm({ branchName: '', branchCode: '', phoneNumber: '', address: '' });
+                        setBranchModal(true);
+                      }}
                     >
                       +
                     </button>

@@ -124,7 +124,8 @@ public class CollateralService {
                 if (!plot.getFarmer().getId().equals(farmerId) || Boolean.TRUE.equals(plot.getIsRemoved())) {
                     throw new BusinessRuleException("Active land plot does not belong to farmer");
                 }
-                existingLink = collateralRepository.findByLandPlotId(sourceAssetId);
+                existingLink = collateralRepository.findByLandPlotIdForUpdate(sourceAssetId)
+                        .or(() -> collateralRepository.findByLandPlotId(sourceAssetId));
                 if (resolvedPhoto == null) resolvedPhoto = plot.getPhotoUrl();
                 builder.landPlot(plot);
             }
@@ -133,7 +134,8 @@ public class CollateralService {
                 if (!ls.getFarmer().getId().equals(farmerId) || Boolean.TRUE.equals(ls.getIsRemoved())) {
                     throw new BusinessRuleException("Active livestock does not belong to farmer");
                 }
-                existingLink = collateralRepository.findByLivestockId(sourceAssetId);
+                existingLink = collateralRepository.findByLivestockIdForUpdate(sourceAssetId)
+                        .or(() -> collateralRepository.findByLivestockId(sourceAssetId));
                 BigDecimal derived = deriveLivestockValue(ls);
                 if (resolvedEstimated == null) resolvedEstimated = derived;
                 if (resolvedCurrent == null) resolvedCurrent = derived;
@@ -145,7 +147,8 @@ public class CollateralService {
                 if (!bh.getFarmer().getId().equals(farmerId) || Boolean.TRUE.equals(bh.getIsRemoved())) {
                     throw new BusinessRuleException("Active beehive does not belong to farmer");
                 }
-                existingLink = collateralRepository.findByBeehiveId(sourceAssetId);
+                existingLink = collateralRepository.findByBeehiveIdForUpdate(sourceAssetId)
+                        .or(() -> collateralRepository.findByBeehiveId(sourceAssetId));
                 BigDecimal derived = deriveBeehiveValue(bh);
                 if (resolvedEstimated == null) resolvedEstimated = derived;
                 if (resolvedCurrent == null) resolvedCurrent = derived;
@@ -158,7 +161,8 @@ public class CollateralService {
                 if (!house.getFarmer().getId().equals(farmerId) || Boolean.TRUE.equals(house.getIsRemoved())) {
                     throw new BusinessRuleException("Active house does not belong to farmer");
                 }
-                existingLink = collateralRepository.findByHouseId(sourceAssetId);
+                existingLink = collateralRepository.findByHouseIdForUpdate(sourceAssetId)
+                        .or(() -> collateralRepository.findByHouseId(sourceAssetId));
                 if (resolvedEstimated == null) resolvedEstimated = house.getEstimatedValue();
                 if (resolvedCurrent == null) resolvedCurrent = house.getEstimatedValue();
                 if (resolvedPhoto == null) resolvedPhoto = house.getPhotoUrl();
@@ -169,7 +173,8 @@ public class CollateralService {
                 if (!oa.getFarmer().getId().equals(farmerId) || Boolean.TRUE.equals(oa.getIsRemoved())) {
                     throw new BusinessRuleException("Active other asset does not belong to farmer");
                 }
-                existingLink = collateralRepository.findByOtherAssetId(sourceAssetId);
+                existingLink = collateralRepository.findByOtherAssetIdForUpdate(sourceAssetId)
+                        .or(() -> collateralRepository.findByOtherAssetId(sourceAssetId));
                 if (resolvedEstimated == null) resolvedEstimated = oa.getEstimatedValue();
                 if (resolvedCurrent == null) resolvedCurrent = oa.getEstimatedValue();
                 if (resolvedPhoto == null) resolvedPhoto = oa.getPhotoUrl();

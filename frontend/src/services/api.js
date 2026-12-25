@@ -160,7 +160,7 @@ export const transfersApi = {
 export const syncApi = {
   queue: (body, opts = {}) => apiRequest('/api/sync', { method: 'POST', body, ...opts }),
   updateStatus: (syncId, body, opts = {}) => apiRequest(`/api/sync/${syncId}`, { method: 'PATCH', body, ...opts }),
-  listMyPending: () => apiRequest('/api/sync/pending'),
+  listMyPending: (opts = {}) => apiRequest('/api/sync/pending', opts),
   listAll: (status) => apiRequest(`/api/sync${qs({ status })}`),
 };
 

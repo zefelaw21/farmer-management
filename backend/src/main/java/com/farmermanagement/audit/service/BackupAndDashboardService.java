@@ -217,18 +217,33 @@ public class BackupAndDashboardService {
             );
         }
 
-        UUID bankId = officerProfileRepository.findByUserIdAndIsActiveTrue(userId)
-                .map(BankOfficerProfile::getBank)
-                .map(b -> b.getId())
-                .orElse(null);
-        long activeLoans = bankId != null ? loanRepository.countByBankIdAndStatus(bankId, LoanStatus.ACTIVE) : 0L;
-        BigDecimal outstandingBalance = bankId != null
-                ? loanRepository.findByBankIdOrderByCreatedAtDesc(bankId).stream()
-                        .filter(l -> l.getStatus() == LoanStatus.ACTIVE || l.getStatus() == LoanStatus.DEFAULTED)
-                        .map(Loan::getOutstandingBalance)
-                        .filter(v -> v != null)
-                        .reduce(BigDecimal.ZERO, BigDecimal::add)
-                : BigDecimal.ZERO;
+        BankOfficerProfile officer = officerProfileRepository.findByUserIdAndIsActiveTrue(userId).orElse(null);
+        if (officer == null || officer.getBank() == null || Boolean.FALSE.equals(officer.getBank().getIsActive())) {
+            return new DashboardSummaryResponse(0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, BigDecimal.ZERO);
+        }
+
+        if (officer.getOfficerType() == com.farmermanagement.bank.entity.BankOfficerType.SUB_OFFICER
+                && officer.getBranch() != null) {
+            if (Boolean.FALSE.equals(officer.getBranch().getIsActive())) {
+                return new DashboardSummaryResponse(0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, BigDecimal.ZERO);
+            }
+            List<Loan> branchLoans = loanRepository.findByOriginatingBranchIdOrderByCreatedAtDesc(officer.getBranch().getId());
+            long activeLoans = branchLoans.stream().filter(l -> l.getStatus() == LoanStatus.ACTIVE).count();
+            BigDecimal outstandingBalance = branchLoans.stream()
+                    .filter(l -> l.getStatus() == LoanStatus.ACTIVE || l.getStatus() == LoanStatus.DEFAULTED)
+                    .map(Loan::getOutstandingBalance)
+                    .filter(v -> v != null)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            return new DashboardSummaryResponse(0L, 0L, activeLoans, 0L, 0L, 0L, 0L, 0L, outstandingBalance);
+        }
+
+        UUID bankId = officer.getBank().getId();
+        long activeLoans = loanRepository.countByBankIdAndStatus(bankId, LoanStatus.ACTIVE);
+        BigDecimal outstandingBalance = loanRepository.findByBankIdOrderByCreatedAtDesc(bankId).stream()
+                .filter(l -> l.getStatus() == LoanStatus.ACTIVE || l.getStatus() == LoanStatus.DEFAULTED)
+                .map(Loan::getOutstandingBalance)
+                .filter(v -> v != null)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
         return new DashboardSummaryResponse(
                 0L,
                 0L,

@@ -84,6 +84,9 @@ public class FarmerHistoryService {
             throw new BusinessRuleException("Cannot remove or sell an asset linked to a LOCKED loan collateral.");
         }
         String archiveReason = "Underlying asset " + eventType + (reason != null && !reason.isBlank() ? ": " + reason : "");
+        if (archiveReason.length() > 500) {
+            archiveReason = archiveReason.substring(0, 500);
+        }
         col.setIsRemoved(true);
         col.setRemovalReason(archiveReason);
         col.setRemovedAt(LocalDateTime.now());
