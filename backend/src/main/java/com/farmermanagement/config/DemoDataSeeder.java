@@ -242,11 +242,12 @@ public class DemoDataSeeder implements CommandLineRunner {
 
     private User findOrCreateUser(String username, String fullName, String phone, String email, RoleName roleName) {
         return userRepository.findByUsername(username).orElseGet(() -> {
+            String safePhone = (phone != null && !userRepository.existsByPhoneNumber(phone)) ? phone : null;
             User saved = userRepository.save(User.builder()
                     .fullName(fullName)
                     .username(username)
                     .password(passwordEncoder.encode(DEMO_PASSWORD))
-                    .phoneNumber(phone)
+                    .phoneNumber(safePhone)
                     .email(email)
                     .isActive(true)
                     .build());
